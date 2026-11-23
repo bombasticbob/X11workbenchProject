@@ -1337,6 +1337,165 @@ int iRval, iX, iY, iDirection, iPosition;
 }
 
 
+int WBScrollNotifyDefaultHandler(const XEvent *pEvent, WB_SCROLLINFO *pScrollInfo,
+                                 unsigned int nPageHeight, unsigned int nPageWidth)
+{
+int iOldPos;
+int iDirection;
+int iPosition;
+int iBar;
+
+  if(!pEvent || !pScrollInfo)
+  {
+    return 0;
+  }
+
+  if(pEvent->type != ClientMessage ||
+     pEvent->xclient.message_type != aSCROLL_NOTIFY)
+  {
+    return 0;                                   /* not our message */
+  }
+
+  iBar       = (int)pEvent->xclient.data.l[0];
+  iDirection = (int)pEvent->xclient.data.l[1];
+  iPosition  = (int)pEvent->xclient.data.l[2];
+
+  /* ---------- vertical ---------- */
+  if(iBar == WB_SCROLL_VERTICAL)
+  {
+    /* ignore if the bar has no usable range */
+    if(pScrollInfo->iVMax < pScrollInfo->iVMin)
+    {
+      return 1;                                 /* still "processed" */
+    }
+
+    iOldPos = pScrollInfo->iVPos;
+
+    switch(iDirection)
+    {
+      case WB_SCROLL_FORWARD:
+        pScrollInfo->iVPos++;
+        break;
+
+      case WB_SCROLL_BACKWARD:
+        pScrollInfo->iVPos--;
+        break;
+
+      case WB_SCROLL_PAGEFWD:
+        pScrollInfo->iVPos += (int)nPageHeight;
+        break;
+
+      case WB_SCROLL_PAGEBACK:
+        pScrollInfo->iVPos -= (int)nPageHeight;
+        break;
+
+      case WB_SCROLL_FIRST:
+        pScrollInfo->iVPos = pScrollInfo->iVMin;
+        break;
+
+      case WB_SCROLL_LAST:
+        pScrollInfo->iVPos = pScrollInfo->iVMax;
+        break;
+
+      case WB_SCROLL_KNOB:
+      case WB_SCROLL_ABSOLUTE:
+        pScrollInfo->iVPos = iPosition;
+        break;
+
+      case WB_SCROLL_RELATIVE:
+        pScrollInfo->iVPos += iPosition;
+        break;
+
+      default:
+        return 1;                               /* recognised bar, unknown direction */
+    }
+
+    /* clamp */
+    if(pScrollInfo->iVPos < pScrollInfo->iVMin)
+    {
+      pScrollInfo->iVPos = pScrollInfo->iVMin;
+    }
+    else if(pScrollInfo->iVPos > pScrollInfo->iVMax)
+    {
+      pScrollInfo->iVPos = pScrollInfo->iVMax;
+    }
+
+    /* optional: clear vertical drag flags after a completed notify */
+    pScrollInfo->iScrollState &= ~(WBScrollState_LDRAG |
+                                   WBScrollState_RDRAG |
+                                   WBScrollState_MDRAG);
+
+    return 1;
+  }
+  /* ---------- horizontal ---------- */
+  else if(iBar == WB_SCROLL_HORIZONTAL)
+  {
+    if(pScrollInfo->iHMax < pScrollInfo->iHMin)
+    {
+      return 1;
+    }
+
+    iOldPos = pScrollInfo->iHPos;
+
+    switch(iDirection)
+    {
+      case WB_SCROLL_FORWARD:
+        pScrollInfo->iHPos++;
+        break;
+
+      case WB_SCROLL_BACKWARD:
+        pScrollInfo->iHPos--;
+        break;
+
+      case WB_SCROLL_PAGEFWD:
+        pScrollInfo->iHPos += (int)nPageWidth;
+        break;
+
+      case WB_SCROLL_PAGEBACK:
+        pScrollInfo->iHPos -= (int)nPageWidth;
+        break;
+
+      case WB_SCROLL_FIRST:
+        pScrollInfo->iHPos = pScrollInfo->iHMin;
+        break;
+
+      case WB_SCROLL_LAST:
+        pScrollInfo->iHPos = pScrollInfo->iHMax;
+        break;
+
+      case WB_SCROLL_KNOB:
+      case WB_SCROLL_ABSOLUTE:
+        pScrollInfo->iHPos = iPosition;
+        break;
+
+      case WB_SCROLL_RELATIVE:
+        pScrollInfo->iHPos += iPosition;
+        break;
+
+      default:
+        return 1;
+    }
+
+    if(pScrollInfo->iHPos < pScrollInfo->iHMin)
+    {
+      pScrollInfo->iHPos = pScrollInfo->iHMin;
+    }
+    else if(pScrollInfo->iHPos > pScrollInfo->iHMax)
+    {
+      pScrollInfo->iHPos = pScrollInfo->iHMax;
+    }
+
+    pScrollInfo->iScrollState &= ~(WBScrollState_HLDRAG |
+                                   WBScrollState_HRDRAG |
+                                   WBScrollState_HMDRAG);
+
+    return 1;
+  }
+
+  return 0;                                       /* unknown bar type */
+}
+
+
 // this assumes WB_SCROLLINFO is valid.  To make it so, call WBUpdateScrollBarGeometry() or similar
 
 void WBPaintHScrollBar(WB_SCROLLINFO *pScrollInfo, WB_DISPLAY pDisplay, Drawable wID,

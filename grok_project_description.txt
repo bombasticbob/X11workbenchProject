@@ -1,0 +1,67 @@
+PROJECT DESCRIPTION
+
+The X11 Workbench project is a time-protracted library and IDE development project that
+creates a cross-platform library for POSIX and Win32 applications; as part of the
+library it createds an IDE environment using a tabbed-MDI paradigm with popup dialog
+boxes with a custom resource language using plain text.
+
+The main compnents are the X11 Workbench Toolkit (library) and the X11 Workbench
+(application).  They are intended to be installed in appropriate directories on the
+target system but should run from just about anywhere so long as the include and
+library paths are correctly configured.  The project is deliberately intended for
+static linking and does NOT build a dynamic (shared) library.
+
+The API centers around POSIX standard features, X11-compatible API calls and event
+handling, multiple threads and synchronization, and Win32 API compatibility as a
+secondary design goal.  It includes simple API functions for parsing, process control
+(with shell-like single process pipelining), temporary files, generic whole-file
+read/write operations, string operations, memory sub-allocation [currently for debug
+support only), X11 clipboard handling, fonts, pixmaps, drawing, text display, X11 events,
+color formats and palettes (RGB, YUV, etc.), dynamic library "on the fly" loading, and
+a compatible set of debug output utility functions and helper macros.  Additionally,
+there is a full "configuration file" API set that mimics windows "INF" files from
+earlier versions of Windows (like windows 3.1).  The standard file extension is ".conf".
+
+The target platform is Linux and BSD, with alternate possible future support for Mac,
+CygWin, and possibly the Linux subsystem for Windows.  Explicit WSL/Interix support
+should be obsoleted and removed. Many of the functions already implement WIN32 code
+within '#if' and '#ifdef' blocks.  This style needs to be continued with clear divisions
+that separate functionality while preserving readability.
+
+Windows GDI compatibility needs to 'fit' within the existing design.  This includes
+building and implementing dialog boxes from scratch with the event loop paradigm as
+it currently exists, and also font handling and text rendering and dialog controls.
+This way the ppliction behavior will match the POSIX versions as much as possible,
+including appearance.
+
+Appearance is DELIBERATELY a lightweight 3D skeuomorphic GUI, custom-drawn. In the
+POSIX world, X11 provides the 'window decorations' such as the frame, title bar,
+and min/max and xlose buttons.  Alternately these could be provided by the application
+itself at some later date.  In a mcomplete REBELLION agaonst the "2D FLATTY" look,
+the Win32 code needs to make the windows so that the application draws non-client
+areas, and implememts this with a fresh user-customizable appearance similar to
+"TraditionalOK" in Mate [including scroll bars and generic control appearance in
+dialogs).
+
+Conversion to and from Windows bitmap shouild be internal and cover the most common
+formats.  Code will be needed to include RLL compression for some formats.  For WIN32,
+internal bitmaps mah be cached in memory blocks (as needed) as they are for POSIX,
+and assigned directly to bitmap objects using 'SetDIBits()' or similar when needed.
+Wrapper objets will need to keep this synchronmized in an "update as needed" manner
+to maximize performance.
+
+For POSIX, conversion to/from internal or PIXMAP to and from JPEG and PNG can be
+performed using external liraries, optionaslly by dynamically loadin them at run
+time (not just load time).
+
+To greatly enhance load times, the system and C/C++ language libruies, C11 libraries,
+and related core libraries need to be statically linked.  Other libraries can still
+be dynamically linked at either load time or run time, as best fits the application
+using the toolkit.
+
+
+In windows, NO ".Net" libraries are EVER to be used, nor "managed code" or any other related
+feature. The project (or a derivative) must be able to load and run without any ".Net" components.
+and with statically linked C/C++ libraries. The WIN32 version must be compatible with windows 7
+and DevStudio 2010's compiler, and both llvm and gcc compilers for POSIX.
+

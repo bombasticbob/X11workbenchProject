@@ -358,6 +358,26 @@ void WBInvalidateHScrollGeom(Window wID, WB_SCROLLINFO *pScrollInfo, int bAll, i
 int WBScrollBarEvent(Window wID, XEvent *pEvent, WB_SCROLLINFO *pScrollInfo);
 
 /** \ingroup window_dressing
+ * \brief Default handler for aSCROLL_NOTIFY ClientMessage events that updates a WB_SCROLLINFO
+ *
+ *  Acts as a message filter.  Returns non-zero if the event was an aSCROLL_NOTIFY
+ *  that was processed (so the calling callback can return the same value).
+ *  Returns zero if the event was not handled (caller should continue normal processing).
+ *
+ *  Only the position members of the SCROLLINFO are altered; geometry recalculation
+ *  and invalidation remain the caller's responsibility.
+ *
+ *  \param pEvent          const pointer to the XEvent (must be ClientMessage)
+ *  \param pScrollInfo     pointer to the WB_SCROLLINFO to update (may not be NULL)
+ *  \param nPageHeight     unsigned step size used for vertical PAGEFWD / PAGEBACK
+ *  \param nPageWidth      unsigned step size used for horizontal PAGEFWD / PAGEBACK
+ *
+ *  \return non-zero if processed, zero if not
+ */
+int WBScrollNotifyDefaultHandler(const XEvent *pEvent, WB_SCROLLINFO *pScrollInfo,
+                                 unsigned int nPageHeight, unsigned int nPageWidth);
+
+/** \ingroup window_dressing
   * \brief Paint the vertical scroll bar within a window based on WB_SCROLLINFO
   *
   * \param pScrollInfo A pointer to the WB_SCROLLINFO structure to be initialized

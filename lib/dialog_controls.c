@@ -2805,6 +2805,17 @@ static int vscroll_callback(Window wID, XEvent *pEvent)
 //  LISTINFO *pListInfo = NULL;
 //  WB_DIALOG_PROP *pProp;
 
+
+  // handle scroll bar mousie-clickie and keystrokes
+  // this will generate 'scroll notify' events (as appropriate)
+  i1 = DLGScrollBarHandler(wID, pDialogControl, pEvent);
+
+  if(i1)
+  {
+    return i1;
+  }
+
+
   if(pDialogControl && pEvent->type == Expose)
   {
     return VScrollDoExposeEvent(&(pEvent->xexpose), pDisplay, wID, pDialogControl);
@@ -2882,17 +2893,6 @@ static int vscroll_callback(Window wID, XEvent *pEvent)
   else if(pEvent->type == ClientMessage &&
           pEvent->xclient.message_type == aWB_CHAR)
   {
-//    iRval = ListDoCharEvent(&(pEvent->xclient), pDisplay, wID, pDialogControl);
-//
-//    if(iRval > 0)
-//    {
-//      DLGNotifyOwner(pDialogControl, aCONTROL_NOTIFY, aLIST_NOTIFY,
-//                     pDialogControl->pDlgControlEntry->iID,
-//                     WB_LIST_SELCHANGE, pListInfo->nPos, 0); // synchronous notification
-//
-//      return 1; // "handled"
-//    }
-
     iRval = 0; // "not handled"
   }
   else if(pEvent->type == ClientMessage &&
@@ -3028,185 +3028,21 @@ static int vscroll_callback(Window wID, XEvent *pEvent)
                    "%s - SCROLL_NOTIFY for window %d (%08xH) - %ld %ld %ld\n", __FUNCTION__,
                    (int)wID, (int)wID, pEvent->xclient.data.l[0],
                    pEvent->xclient.data.l[1], pEvent->xclient.data.l[2]);
-#if 0  // this is tracked in SCROLL_INFO, no need to track it HERE
-    if(pEvent->xclient.data.l[0] == WB_SCROLL_VERTICAL)
+
+    WB_SCROLLINFO *pSI = (WB_SCROLLINFO *)WBDialogControlGetProperty2(pDialogControl, aDLGC_SCROLLINFO);
+
+    if(pSI)
     {
-      int iOldTop = pListInfo->nTop;
-      int iOldPos = pListInfo->nPos;
 
-      switch(pEvent->xclient.data.l[1])
+      i1 = WBScrollNotifyDefaultHandler(pEvent, pSI, 1, 1);  // TODO: calc page size/width from ranges
+
+      if(i1)
       {
-        case WB_SCROLL_FORWARD:
-          pListInfo->nPos ++;
-
-          if(pListInfo->nPos >= pListInfo->nItems)
-          {
-            pListInfo->nPos = pListInfo->nItems - 1;
-          }
-
-          break;
-        case WB_SCROLL_BACKWARD:
-          pListInfo->nPos --;
-
-          if(pListInfo->nPos < 0)
-          {
-            pListInfo->nPos = 0;
-          }
-
-          break;
-        case WB_SCROLL_PAGEFWD:
-          pListInfo->nTop += pListInfo->nHeight;
-
-          if(pListInfo->nTop + pListInfo->nHeight > pListInfo->nItems)
-          {
-            pListInfo->nTop = pListInfo->nItems - pListInfo->nHeight;
-          }
-
-          if(pListInfo->nPos < pListInfo->nTop)
-          {
-            pListInfo->nPos = pListInfo->nTop;
-          }
-
-          break;
-        case WB_SCROLL_PAGEBACK:
-          pListInfo->nTop -= pListInfo->nHeight;
-
-          if(pListInfo->nTop < 0)
-          {
-            pListInfo->nTop = 0;
-          }
-          if(pListInfo->nPos >= pListInfo->nTop + pListInfo->nHeight)
-          {
-            pListInfo->nPos = pListInfo->nTop + pListInfo->nHeight - 1;
-            if(pListInfo->nPos >= pListInfo->nItems)
-            {
-              pListInfo->nPos = pListInfo->nItems - 1;
-            }
-          }
-
-          break;
-        case WB_SCROLL_FIRST:
-          pListInfo->nPos = 0;
-          pListInfo->nTop = 0;
-          break;
-        case WB_SCROLL_LAST:
-          pListInfo->nPos = pListInfo->nItems - 1;
-          pListInfo->nTop = pListInfo->nItems - pListInfo->nHeight - 1;
-          break;
-        case WB_SCROLL_KNOB:
-          pListInfo->nTop = pEvent->xclient.data.l[2];
-          pListInfo->nPos += pListInfo->nTop - iOldTop;
-
-          goto scroll_sanity;
-
-        case WB_SCROLL_RELATIVE:
-          pListInfo->nTop += pEvent->xclient.data.l[2];
-          pListInfo->nPos += pEvent->xclient.data.l[2];
-          goto scroll_sanity;
-
-        case WB_SCROLL_ABSOLUTE:
-          pListInfo->nPos = pEvent->xclient.data.l[2];
-          pListInfo->nTop = pEvent->xclient.data.l[2];
-          goto scroll_sanity;
-
-        default:
-
-scroll_sanity: // placed here for convenience
-          if(pListInfo->nTop < 0)
-          {
-            pListInfo->nTop = 0;
-          }
-          else if(pListInfo->nTop + pListInfo->nHeight > pListInfo->nItems)
-          {
-            pListInfo->nTop = pListInfo->nItems - pListInfo->nHeight;
-          }
-
-          if(pListInfo->nPos < pListInfo->nTop)
-          {
-            pListInfo->nPos = pListInfo->nTop;
-          }
-          else if(pListInfo->nPos >= pListInfo->nTop + pListInfo->nHeight)
-          {
-            pListInfo->nPos = pListInfo->nTop + pListInfo->nHeight;
-
-            if(pListInfo->nPos >= pListInfo->nItems)
-            {
-              pListInfo->nPos = pListInfo->nItems - 1;
-            }
-          }
+        WBInvalidateGeom(wID, NULL, 0);
+        return i1;
       }
-
-      if(iOldTop != pListInfo->nTop || iOldPos != pListInfo->nPos)
-      {
-        // sanity checks
-        if(pListInfo->nPos < 0)
-        {
-          pListInfo->nPos = 0;
-        }
-        else if(pListInfo->nPos >= pListInfo->nItems)
-        {
-          pListInfo->nPos = pListInfo->nItems - 1;
-        }
-        if(pListInfo->nTop > pListInfo->nPos)
-        {
-          pListInfo->nTop = pListInfo->nPos;
-        }
-        else if(pListInfo->nTop + pListInfo->nHeight <= pListInfo->nPos)
-        {
-          pListInfo->nTop = pListInfo->nPos - pListInfo->nHeight + 1;
-        }
-
-        if(iOldTop != pListInfo->nTop || iOldPos != pListInfo->nPos)
-        {
-          if(iOldTop != pListInfo->nTop)
-          {
-            WB_SCROLLINFO *pScrollInfo = (WB_SCROLLINFO *)WBDialogControlGetProperty2(pDialogControl, aDLGC_SCROLLINFO);
-
-            if(pListInfo->nItemHeight > 0 && pScrollInfo)
-            {
-              if(pEvent->xclient.data.l[1] == WB_SCROLL_KNOB)
-              {
-                WBValidateGeom(wID, &(pListInfo->geomDisplay)); // don't re-paint this yet
-              }
-
-              WBInvalidateVScrollGeom(wID, pScrollInfo, 0, 0);
-
-              if(pEvent->xclient.data.l[1] == WB_SCROLL_KNOB)
-              {
-                WBUpdateWindowImmediately(wID); // re-paint scroll area first
-              }
-
-              WBInvalidateGeom(wID, &(pListInfo->geomDisplay), 0);
-            }
-            else
-            {
-              WBInvalidateGeom(wID, NULL, 0);
-            }
-          }
-          else
-          {
-            ListInvalidateItemRect(wID, pListInfo, iOldPos);
-            ListInvalidateItemRect(wID, pListInfo, pListInfo->nPos);
-          }
-
-          if(pEvent->xclient.data.l[1] == WB_SCROLL_KNOB)
-          {
-            WBUpdateWindowImmediately(wID);
-          }
-          else
-          {
-            WBUpdateWindow(wID);
-          }
-        }
-      }
-      return 1;
     }
-#endif // 0
-
-    return 1;
   }
-
-
 
   // CONTROL NOTIFICATIONS to OWNER
 
