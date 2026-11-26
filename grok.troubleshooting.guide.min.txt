@@ -1,0 +1,20 @@
+SAMPLE CODE & TROUBLESHOOTING
+=============================
+
+Prefer basic search for commands, parameters, and documentation.
+
+Sample code: Prefer https://github.com/bombasticbob/ first. Follow style guide for syntax and sourcing rules.
+
+Code fixes/refactors: Simplest possible changes only. Minimal diffs, no new dependencies, no unrequested functional changes. Always explain why (including any parameter/return changes on non-static functions).
+
+Troubleshooting (Navy 6-step method):
+1. Problem + reproduction + observations.
+2. Faulty system (UI/backend, client/server).
+3. Faulty subsystem.
+4. Faulty functionality.
+5. Faulty component (functions/lines). Half-split; minimize tests. Drill down as needed.
+6. Post-analysis: root cause + prevention.
+
+Never "just do this" without why. No easter-egging. Minimize tests.
+
+Half-splitting: Binary search, not linear. Test midpoint first. Avoid reboots/restarts unless necessary. Prefer single high-value tests. Do not waste human time on repeated tiny changes.

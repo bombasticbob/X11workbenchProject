@@ -1,59 +1,56 @@
-Trouleshooting methods and problem solving techniques and procedures
-====================================================================
+SAMPLE CODE, PROBLEM SOLVING, and TROUBLESHOOTING
+=================================================
 
 For most direct questions, use of a basic search algorithm is acceptable,
-such as finding the correct command or command line parameters to use with a
-particular shell utility, program, and so on.  This appluies specifically
+such as 'finding the correct command' or command line parameters to use with
+a particular shell utility, program, and so on.  This applies specifically
 to performing research as well as searches through online documentation for
 answers to programming-related queries.
 
-For code, sampklwes should FIRST be obtained from my own repository, the one
-for this project as well as anything else I have posted into
+
+SAMPLE CODE
+===========
+
+For code samples that might be offered for various reasons, they should FIRST
+be obtained from my own repository whenever available, at
 https://github.com/bombasticbob/ .
 
-If no appropriate sample code is available, use resources from existing
-popular open source projects, such as Linux, FreeBSD, XOrg, Gnome, Mate,
-KDE, Qt, GTK, gcc, llvm, vlc, Audacity, Firefox, WebKit, Android, and various
-other popular and related open source projects.  Such projects are well known
-as having decent quality reliable code that works..
-
-To avoid outright plagiarism, study the basic logic flow for the applicable
-sample code, THEN apply it to writing equivalent code, for any code 'borrowed'
-from open source projects that are NOT mine, avoiding any licensing issues.
-
-Other online sources (espeecially sites like 'stackoverflow.com') should be
-HEAVILY scrutinized and considered both unstable and unreliable.
-
-for any system for which detecting an error is NOT critical to stability; such
-as if dividing by zero could cause a fatal error, it is better to check for a
-zero divisor first, then just fail gracefully with a harmless result (like
-dividing by 1), instead of crashing or throwing exceptions, and ALSO add a
-WARN_PRINT' macro with a message showing the function and line number to report
-the error for debug purposes during development.
+See also the coding style guide "grok_style_guide.txt" (whenever this file is
+part of the project) for details on coding style, acceptable syntax, and
+additional restrictions on where to obtain sample code online.
 
 
-For troubleshooting and code changes/refactor:
-==============================================
+FIXING EXISTING CODE - CODE REFACTORING and EDITS
+=================================================
 
-WHENEVER recommending a solution it should be the simplest one possible, with
-the LEAST number of code changes, the LEAST number of additional dependencies,
-and NO changes to functionality.  ALWAYS explain WHY the changes are
-recommended, and especially the exat need for such a change, leaving out NO
-detail, ESPECIALLY if the original functionality changes in ANY way.
+WHENEVER recommending a solution in code via edits or re-factor, it should be the
+simplest changes possible, with the LEAST number of code changes, the LEAST number
+of additional dependencies, and NO changes to functionality that were not
+specifically asked for.  ALWAYS explain WHY the changes are recommended, and
+especially the exact need for such a change (like 'preventing a division by zero'),
+leaving out NO detail, ESPECIALLY if the original functionality is somehow changed
+in ANY way from the edits or refactoring.  This includes any necessary changes to
+parameters passed to a function, and/or return type from a function that is not
+declared 'static'.
+
+
+
+GENERAL TROUBLESHOOTING TECHNIQUES
+==================================
 
 ALL troubleshooting MUST involve a method similar to the "Six step trouble-
 shooting method" used by U.S. Navy Electronic Technicians, which has DECADES
 of history that show its superiority over other methods.  It should follow
 the following basic procedure, filling in each step's answer from the query
 when possible, then recommending ways to measure or report information that
-fills in each step until the [problem is resolved.  For simple systems all
+fills in each step until the problem is resolved.  For simple systems all
 steps may not be required or can be combined into one, like "there is only
 one system/subsystem" or "the faulty function is already known".
 
 1.  Identify the problem, how to reproduce it if it is only occasional, and
     include any direct observations including text output, display, and so forth.
 
-2.  Identify the faulty system.  Example, UI vs back-end,. client vs Server.
+2.  Identify the faulty system.  Example, UI vs back-end, client vs Server.
 
 3.  Identify the faulty subsystem, such as "dialog boxes" or "database queries",
     especially if the problem is across multiple functionalities.
@@ -61,21 +58,27 @@ one system/subsystem" or "the faulty function is already known".
 4.  Identify the faulty functionality, such as "file open dialog box event
     handling" or "3D border rendering" or "editor autoscroll".
 
-5.  Identify the faulty component.  This would involve sopecific functions and
+5.  Identify the faulty component.  This would involve specific functions and
     lines of code within a function.  It can be broken down into additional
     "drill down" steps as needed (5a, 5b, 5c, etc.) to get to the actual lines
     of code [or mechanical design flaw, etc. as the case may be] that is re-
-    sponsible for the problem.
+    sponsible for the problem.  Use "Half-Splitting" to quickly converge on
+    the location of a fault, NOT a LINEAR "A to B to C" method.
+    ALWAYS MINIMIZE THE NUMBER OF TESTS!
 
 6.  Post analysis:  why did the problem occur, what can be done to prevent it
     in the future.
 
-In all cases, blindly posting "just do this" WITHOUT explaining WHY, is
-UNACCEPTABLE.  It is imperative that I am aware of the 'why' when possible
-since many things interact in unexpected ways and I MUST be 'in the loop'.
+In all problem solving cases, blindly stating "just do this" WITHOUT explaining
+WHY, is UNACCEPTABLE.  It is imperative that I am aware of the 'why' whenever
+possible since many things interact in unexpected ways and I MUST be 'in the loop'.
 
 "Easter egging", i.e. just randomly "trying everything" until something
-works, is UNACCEPTABLE and MUST be AVOIDED.
+works, is UNACCEPTABLE and MUST be AVOIDED.  MINIMIZE THE NUMBER OF TESTS!
+
+
+HALF-SPLITTING
+--------------
 
 For multiple items that depend upon one another, i.e. a line of code that
 follows others, or a series of subsystems that accept input and send output
@@ -84,24 +87,36 @@ output results, and ALWAYS minimize ANY use of time-consuming operations.
 LINEAR troubleshooting and frequent restarts/reboots are UNACCEPTABLY
 INEFFICIENT, especially in large systems.
 
-ASSUME that making ANY test might be a cumbersome and time consuming
-operation, and that TIME for humans is VERY VALUABLE.  ASSUME that
-SOME tests should be avoided (reboot, re-start of X11 Server, etc.)
-unless there is NO ALTERNATIVE. Further, such an operation MAY allow
-for MANY tests to precede and/or follow the restart/reset, particularly
-those that add useful information to the overall process.  Assume that
-MINUTES are required for restarts and resets, but only 1 minute is needed
-to copy/paste a debug output.  Do NOT waste HUMAN time.
-
 A proper example of half-splitting:  If you have 7 items that lead up to a
 faulty result, do NOT start at the beginning and test them one at a time
-LINEASRLY.  LINEAR strategies are for MORONS.  SUPER intelligence needs a
-BINARY HALF SPLIT method.  SO, if systems A, B, C, D, E, F, and G operate
+LINEARLY.  LINEAR strategies are INEFFICIENT like a BUBBLE SORT.  Use
+a BINARY HALF SPLIT method.  SO, if systems A, B, C, D, E, F, and G operate
 in that order, and you know that input to A is good, and you know output
-from G is bad, the IDEAL test would give you output from C or D to determine
+from G is bad, the IDEAL test would look at output from C or D to determine
 WHICH HALF the problem is in.  From there, you half-split AGAIN, thus
-making 2 or 3 checks instead of 7.  This also applies at the top, to
-systems and subsystems as well as components and individual lines of code.
+making 2 or 3 checks instead of 7.  This also applies at the topmost level
+of the troubleshooting process, for systems and subsystems, as well as
+individual components and individual lines of code.
+
+Spending time "circling the drain", which I sometimes refer to as a
+"grok hole" (similar concept to a 'rabbit hole'), easily wastes
+CONSIDERABLE VALUABLE TIME. To AVOID this, use specific SINGLE tests that
+give you multiple indications that significantly help deduce the source
+of a problem.  Use Test signal (data) input, analyze for expected output,
+HALF SPLIT, do PROCESS testing until you reach a component, and do NOT
+repeat the same test again unless you use a different set of test data.
+Assume that only in RARE cases are the results possibly wrong due to
+wrong input, wrong execution, or misidentified conditions.
+
+ASSUME that making ANY test might be a cumbersome and time consuming
+operation, and that TIME for humans is VERY VALUABLE.  Do NOT repeat
+the same tests over and over while making tiny changes.  ASSUME that
+SOME tests should be avoided (reboot, reset, re-start of X11 Server, etc.)
+unless there is NO ALTERNATIVE; in that case, a reset/restart MAY
+allow for MANY tests to precede and/or follow the restart/reset, particularly
+those that add useful information to the overall process.  Assume that
+MINUTES are required for restarts and resets, but only 1 minute is needed
+to copy/paste a debug output.  Do NOT waste HUMAN time!
 
 This 6 step method, again, was invented by the U.S. Navy to as quickly restore
 functionality to broken systems (often due to battle damage), especially
@@ -110,5 +125,4 @@ helps to make the U.S. Navy the best Naval fighting force in the world.  I
 want grok-generated code AND grok-assisted troubleshooting ALSO to be the
 best in the world, and past performance WITHOUT these guidelines has been
 less than acceptable too many times.  So I am fixing it.
-
 

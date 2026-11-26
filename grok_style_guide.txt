@@ -15,7 +15,7 @@ int i1 = 0; // function-level auto variable at top is NOT indented
   /* some additional processing and variable declaration goes here */
 
   if(condition) // no extra white space before or after '(' ')'
-  {             /* curly brace ALWAYS on it's own line */
+  {             /* curly brace ALWAYS on its own line */
     statement(buffer, buffer_size);
   }
   else if(next_condition) /* else and if together on same line */
@@ -32,7 +32,7 @@ int i1 = 0; // function-level auto variable at top is NOT indented
   return i1; /* no unnecessary parentheses on returned values */
 }
 
-On FreeBSD, you can rapidly convert 'less readable' code to an 'improved' (and generlly approved)
+On FreeBSD, you can rapidly convert 'less readable' code to an 'improved' (and generally approved)
 style using the following command:
 
   indent -bl -ncdb -nce -ci3 -cli1 -c1 -d0 -di1 -dj -nfc1 -nfcb -i2 -l255 -lp -npsl -nsc -nut filename.c
@@ -50,7 +50,7 @@ on the same line as a 'for' or 'while'.  Second, the code is a LOT more readable
 line feeds are thrown in, even though it means you have an 'otherwise blank' line.  If you
 are THAT concerned about vertical white space, use it by putting a comment after the '{' or '}'.
 
-White space between 'if' 'for' 'while' and the leading paranthesis '(' is discouraged.  The
+White space between 'if' 'for' 'while' and the leading parenthesis '(' is discouraged.  The
 same is true for function calls and function definitions.  It does not really add to the
 readability.  Multiple lines properly indented, however, CAN make things more readable.
 
@@ -78,22 +78,22 @@ follow a reasonable method that helps you to 'visually group' things.  Here are 
       ...
     }
 
-Conditional compile directives auch as '#ifdef' should be flush against the left margin (with some
+Conditional compile directives such as '#ifdef' should be flush against the left margin (with some
 readability exceptions) and code indenting should follow as if the conditional directives were never
 there (so no special or additional indents unless for specific readability).  The '#else' and '#endif'
-directives should have a single line comment following to indicate which '#if' blovk they are for,
+directives should have a single line comment following to indicate which '#if' block they are for,
 and/or what condition is being met.
 
-Groups of conditional directives may be indented of they are closely grouped, to enhance redability.
-However, no special or additional indenting should be applied to ode contained within conditional
+Groups of conditional directives may be indented if they are closely grouped, to enhance readability.
+However, no special or additional indenting should be applied to code contained within conditional
 compile blocks.
 
-Variable declaration at the top of a function should be flush with the left margin.  Subseqyuent
-'in code, aka C++ style declarations) and 'scoped' variables inside of { } shouild be declared with
+Variable declaration at the top of a function should be flush with the left margin.  Subsequent
+'in code, aka C++ style declarations) and 'scoped' variables inside of { } should be declared with
 the same indenting as the surrounding (or subsequent) code.
 
 ADDITIONAL NAMING CONVENTIONS AND STATIC THINGS
-Functions that are 'local ile only, defined as 'static' and not in any header file, will normally
+Functions that are 'local file only, defined as 'static' and not in any header file, will normally
 have double underscore '__' prefixed to their names, and often have names tied to parent functions
 or purpose.  Non-API functions that operate on file-specific static variables should only be visible
 within the source file and therefore be declared 'static'.
@@ -111,12 +111,12 @@ irritating to see in the code and less code efficient than using pure C for stdi
 Avoid excessive use of allocated memory.  If you need a lot of small memory blocks, create a structure
 instead, and allocate THAT way.  If the structure is variable in length has an array in it for the
 actual data, the array should be the final member of the structure, declared with a single element,
-and the actual size of the structure should be large enough to accomodate the entire array.  There
+and the actual size of the structure should be large enough to accommodate the entire array.  There
 are already a lot of examples of dynamically sized array structures within the code that behave this way.
 
 In cases where an object may be accessed by a worker thread after the main thread has
 destroyed it, you should use reference counting to prevent accessing 'free'd memory blocks as
-well as properly erasing/deleting them whenm the ref count hits zero..
+well as properly erasing/deleting them when the ref count hits zero.
 
 There is a set of generic platform-independent sub-allocation utilities, WBAlloc(), WBReAlloc() and WBFree().
 In those cases where you really DO need to allocate a lot of dynamic memory blocks, use these functions
@@ -135,7 +135,7 @@ FUNCTION RETURN TYPES, IMPLICIT ERROR CONDITION INDICATORS
 As a general rule, function return types will often indicate success when a valid value is
 returned, and it will follow conventions found in the POSIX 'C' library.
 
-Pointers:  If a function retuens a pointer, a NULL value will always indicate failure, even
+Pointers:  If a function returns a pointer, a NULL value will always indicate failure, even
 if it is non-fatal.  Example, a function to read a specific file and return contents in a
 buffer will fail if it runs out of memory or if the file does not exist.  An empty file
 should return an empty (but valid) buffer pointer.
@@ -148,9 +148,9 @@ or error.
 Floating point:  These can indicate error by returning a minimum or maximum value, or 'NAN'
 
 Integer and Unsigned:  Typically these follow the POSIX conventions as follows:
-  Boolean  - indicates "Not an Error" by returnuing 0, or non-zero [possibly an error code] on failure
+  Boolean  - indicates "Not an Error" by returning 0, or non-zero [possibly an error code] on failure
   Unsigned - in cases where zero is an error, such as a size, 0 is acceptable as an error; alternately,
-             the integer value '-1' cast to the correct unsigned integer type can be the error teturn.
+             the integer value '-1' cast to the correct unsigned integer type can be the error return.
   Integer  - Normally zero will be success, non-zero indicating fatal (negative) or non-fatal
              (positive) error codes that can be tested for.  One notable exception is a returned
              file handle, which is normalized to '-1' on error for compatibility with WIN32.  The
@@ -160,7 +160,7 @@ Integer and Unsigned:  Typically these follow the POSIX conventions as follows:
              an error.  This way the caller can easily test for success while also retrieving
              meaningful returned data without passing values by reference.
 
-Under NO xcircumstances are ANY functions to follow the Microsoft example of an 'HRESULT' that must be
+Under NO circumstances are ANY functions to follow the Microsoft example of an 'HRESULT' that must be
 individually checked for an actual error condition.  This library is based on the C language principal
 that errors are generally NOT fatal, that trivial 'exceptions' NOT bring the world to an end, and that
 a warning message or a log entry is sufficient for MOST cases.
@@ -206,13 +206,13 @@ Generally, API functions are 'CamelHump', utilities and trivial functions are 'a
 should also begin with something that identifies the subsystem, such as 'WB' or 'FW' or 'Dlg'.  This
 is NOT a 'hard' rule, but it DOES help minimize confusion and name collisions.
 It is also typical to prefix '_' or '__' on alias names or internal-use and static functions.  Such
-names and functions should not be publically used except as part of a typedef.  Example, a structure
+names and functions should not be publicly used except as part of a typedef.  Example, a structure
 name of '_my_struct_' typedef'd as MY_STRUCT.  Members of 'MY_STRUCT' (such as linked list pointers)
 are likely to refer to the structure name itself, and not the typedef name, so both names are needed.
 
 Again, do NOT use 'Java-style' capitalization, i.e. "thisThing', but use "ThisThing",
 "this_thing", or a type-indicating Hungarian style like "strThisThing".  Exceptions are
-ONLYwhen it is neessary for syntax or functionality.
+ONLY when it is necessary for syntax or functionality.
 
 
 'Magic numbers' are a necessary evil sometimes.  Either document where the number came from,
@@ -234,11 +234,11 @@ char buffer[MY_BUFFER_SIZE];   // comment groups line up visually.  variables de
                                // the same as with subsequent code in that section, as should C++
                                // style in-code variable declarations.
 
-#ifdef SOMETHIBG
+#ifdef SOMETHING
   fprintf(stderr, "SOMETHING has been defined\n");
-#else // SOMETHIBG
+#else // SOMETHING
   fprintf(stderr, "SOMETHING has NOT been defined\n");
-#endif // SOMETHIBG
+#endif // SOMETHING
 
   // use of 'fgets' with specific buffer size
   // no danger of buffer overflow this way
@@ -287,16 +287,16 @@ char buffer[MY_BUFFER_SIZE];   // comment groups line up visually.  variables de
   }
 
 
-MULIT_ PLATFORM, WINDOWS CODE SPECIFICS, and CAVEATS
+MULTI PLATFORM, WINDOWS CODE SPECIFICS, and CAVEATS
 ====================================================
 
 In windows, NO ".Net" libraries are EVER to be used, nor "managed code" or any other related
-feature. The project (or a derivative) must be able to load and run without any ".Net" components.
+feature. The project (or a derivative) must be able to load and run without any ".Net" components
 and with statically linked C/C++ libraries. The WIN32 version must be compatible with windows 7
 and DevStudio 2010's compiler, and both llvm and gcc compilers for POSIX.
 
-Appropriate sections of code are to be included for akll versions by use of '#if' blovks.
-Target systems can include Linuix, FreeBSD, OSX, Win32, and possibly others.
+Appropriate sections of code are to be included for all versions by use of '#if' blocks.
+Target systems can include Linux, FreeBSD, OSX, Win32, and possibly others.
 
 Example:
 #if defined(__FreeBSD__) || defined(linux)
@@ -305,21 +305,21 @@ Example:
   // windows version goes here
 #else
   // some POSIX fallback
-#endif // FreeBSD, Linuc, WIN32
+#endif // FreeBSD, Linux, WIN32
 
 This is especially important for FreeBSD vs Linux includes, paths, and possibly API calls and bit flags.
 
-Windows code MUST target the Win32 ASPI asnd MINIMIZE the need for external dependencies to be added
-during setup (especially do NOT use ".NET"), deliberstely EXCLUDING anything from ther project,
+Windows code MUST target the Win32 API and MINIMIZE the need for external dependencies to be added
+during setup (especially do NOT use ".NET"), deliberately EXCLUDING anything from the project,
 manifests, and setup MSIs that reference such things.  Microsoft tools have (in the past) tried
-to lock you into installing or including their features and it tales deliberate efort to TURN IT OFF.
+to lock you into installing or including their features and it takes deliberate effort to TURN IT OFF.
 
 NEVER use shared libraries for standard C or C++ functions in POSIX code, if at all possible.  Some
 features in Linux required libC as a shared lib, so consider if you need that in lieu of statically
-linking the project..  This is likely to allow you the ability to ship single binaries for multiple
+linking the project.  This is likely to allow you the ability to ship single binaries for multiple
 OS versions.  Static linking helps load times and is not very costly on memory footprint or code size.
 
-WIN32 code should NEVER use shared versions of the C/C++ library, nor MFC nor ATL or any oither
+WIN32 code should NEVER use shared versions of the C/C++ library, nor MFC nor ATL or any other
 toolkit that can be statically linked again.  This avoids DLL HELL and simplifies setup.
 
 
@@ -327,7 +327,7 @@ toolkit that can be statically linked again.  This avoids DLL HELL and simplifie
 CODE STYLE: XML, HTML and JavaScript related to HTML
 ====================================================
 
-XML and HTML code placed in source fikles (or as static text in C/C++/Java code) must follow
+XML and HTML code placed in source files (or as static text in C/C++/Java code) must follow
 some specific guidelines.  This includes indentation for visibility and easy human reading for
 maintenance and development purposes.
 
@@ -336,7 +336,7 @@ Use of '<!DOCTYPE html>' '<meta charset="utf-8"/>' and VIEWPORT tags such as
 
 HTML OPENING and CLOSING TAGS
 
-HTML specifically needs to be layed out in a 'hierarchical indented' manner
+HTML specifically needs to be laid out in a 'hierarchical indented' manner
 to highlight the presence of opening and closing tags and where data values are.
 "Minified" code can be created prior to deployment.  Generated code is for DEVELOPMENT.
 
@@ -358,13 +358,13 @@ STYLE SHEETS
 For development purposes, style sheets should ONLY be used for truly global styles that cover
 multiple HTML pages, such that having a separate style sheet improves efficiency or maintainability.
 In nearly every OTHER case, styles should be declared in the HEAD section within a STYLE section
-if they are used in multiple places within the document; othwerwise, declare them inline as a
-'style=""' parameter if they is used only once.  Large numbers of styles combined together via
-multiple classes should be avoided.; either declare the style as part of a 'BODY' tag override,
+if they are used in multiple places within the document; otherwise, declare them inline as a
+'style=""' parameter if they are used only once.  Large numbers of styles combined together via
+multiple classes should be avoided; either declare the style as part of a 'BODY' tag override,
 or an html style override to apply to the entire document.  Example, font sizes and face names.
 
-Relative sizes should be use when specifying heioghts and widths, and RARELY should automatic
-sizing be employed.  Take control of the interface while also dealing with orientation, particukarly
+Relative sizes should be used when specifying heights and widths, and RARELY should automatic
+sizing be employed.  Take control of the interface while also dealing with orientation, particularly
 with use of 'flex' areas and absolute positioning.  Make use of 'vh' and/or 'vw' for layouts,
 'rem' for font-relative sizing.  This helps make the layout screen-agnostic while avoiding the
 trap of self-sizing and "too flexible" layouts.
@@ -375,7 +375,7 @@ STYLE TAG and STYLE SHEET LAYOUT
 Whenever possible, do NOT override user preferences for colors and fonts, and
 ALWAYS assume high contrast colors (light backgrounds are preferred).  Color
 contrast (foreground to background) should exceed 8:1 for foreground vs background,
-appropriately applied for light text on dark backround as well as dark text on
+appropriately applied for light text on dark background as well as dark text on
 light background.  Complimentary colors should be chosen as well, when possible.
 
 Style sheets and STYLE tag contents must be 'Allman Style' and laid out in a logical manner,
@@ -400,57 +400,86 @@ Example:
   </HEAD>
   <BODY parameter="some value"
         otherparm="this is a very long string that has been
-                   brokn up into multiple lines">
+                   broken up into multiple lines">
     <!-- HTML body goes here -->
   </BODY>
 </HTML>
 
 
-CODE REFACTORING
-================
+CODE GENERATION and REFACTORING
+===============================
 
 Code refactoring must ONLY be performed when requested, and only within the specified limits,
 to provide the minimal changes necessary to accomplish the desired goal.  If this goal is
 unclear, always ask for clarification.
 
-Under NO circumstances are new functions to be created unless they have been specifically
-requested.  This ESPECIALLY means that "new utilities" that break functionality out of one
-function should NEVER be created to allegedly "simplify" or otherwise change the code flow
-from "one big function" to "a bunch of small utilities shotgunned over many files in
-the project".  ANY such utilities that are created MUST be declared static unless their
-intent is to be general-use library functions, and one-time-use utilities should ONLY be
-used if the functionality is too comoplex to be included inline within a single function.
+Under NO circumstances in refactoring are new functions to be created unless they have
+been specifically requested.  This ESPECIALLY means that "new utilities" that implement part
+of another function should NEVER be "broken out" into separate utility functions to allegedly
+"simplify" or otherwise change the code flow from "one big function" to "a bunch of small
+utilities shotgunned over many source files in the project".
 
-In other words, do NOT split up an existing function into multiple functions without
-explicitly being instructed to do so, and do NOT locate such functions outside of the file
-containing the calling function unless there is a specific explicit need to do so.
+When generating code, ANY utility functions that are created to provide partial functionality
+that COULD have been placed inline within a LARGE function MUST be declared static unless their
+intent is to be general-use library functions, and there is an explicit need to do so.
+One-time-use utilities (only called by a single function) must ONLY be used if the
+overall function implementation is too complex for these utilities to be included inline within a single function (examples being cumbersome 'if' logic or tricky
+error escape path).
 
-And functions that operate on variables with source file scope, or are ONLY called by functions
-within the containing source file that are not already needed outside of that source file,
-MUST be declared 'static'.
+Functions that are ONLY called by other functions within the containing source file,
+that are not already needed outside of that source file (or are not intended to be
+available for such use in the foreseeable future), MUST be declared 'static' and NOT
+prototyped in any header file.  Prototypes for static functions belong near the top
+of the source file that contains them.
 
-Code refactoring should NEVER change parameters, either the sata type or numbner, without
+In other words, do NOT split up an existing function into multiple functions, nor create
+NEW functions that call a bunch of small utility functions, without explicitly being
+instructed to do so, and do NOT locate such functions outside of the file containing the
+calling function unless there is a specific explicit need to do so.
+
+The preferred error escape path involves deliberate cleanup of resources that are assigned
+to NULL (or a similar invalid value) whenever cleanup will not be needed.  Obvious examples
+are pointers, pre-assigned to NULL, or file handles, pre-assigned to '-1' or
+'INVALID_FILE_HANDLE'; when resources are being allocated, failure causes a 'goto' to an
+'error_exit' label, where all allocated resources are cleaned up.  The NULL and 'invalid'
+values determine which need cleaning up.  This is a technique frequently seen in Linux
+and FreeBSD kernels and certain proprietary device drivers I have worked with.
+
+For any system for which detecting an error is NOT critical to stability; such as if dividing
+by zero could cause a fatal error, it is better to check for a zero divisor first, then just
+fail gracefully with a harmless result (like dividing by 1), instead of crashing or throwing
+exceptions.  If practical, add a debug output line if the current project supports it, such as
+the 'WB_WARN_PRINT()' macro in the X11workbench Toolkit, using a message showing the function and
+line number to report the error for debug purposes during development.  'fprintf(stderr, "message")'
+is also a way to accomplish this [ideally wrapped in a macro that resolves to nothing for a
+'release' build].
+
+Code refactoring should NEVER change parameters, either the data type or number, without
 explicit instructions to do so.  Refactor must keep style and flow as intact as possible.
-Consolidation of multiple funxctions into one (where utilities are only used in one place)
+Consolidation of multiple functions into one (where utilities are only used in one place)
 is acceptable unless readability is affected.
+
 
 
 ADAPTING SAMPLE CODE FROM INTERNET
 ==================================
 
-No copyright/Copyleft or other attributable code may be used as-is.  It can be analyzed and
-rewritte provided that copright (and other) restrictions will not apply.
+No Copyright/Copyleft or other attributable code may be used as-is.  It can be analyzed and
+rewritten provided that copyright (and other) restrictions will not apply.
 
 Sample code from existing projects by ME (http://github.com/bombasticbob) are to be searched and
 adapted FIRST, before searching for other examples.  Since I own the copyright and can do what I
 want with the code, it can always be used as-is without restriction.  Other sample code from reliable
 sources (such as Microsoft, Firefox, and Google documentation), and also from major open source
-projects (such as GTK, KDE, the Gnu Project, VLC, Libre Office, PostgreSQL, Linux, and
-FreeBSD/OpenBSD/NetBSD) can be analyzed and adapted (without causing copright/patent
-infringmement) for basic methodology and approach.
+projects (such as GTK, KDE, the Gnu Project, VLC, Libre Office, PostgreSQL, Qt, GTK, gcc, llvm,
+Audacity, Firefox, WebKit, Android, Linux, and FreeBSD/OpenBSD/NetBSD) can be analyzed and adapted
+(without causing copyright/patent infringement) for basic methodology and approach.
 
-Under NO circumstances are copy-pasted examples from 'stack overflow' (or similar sites) be used.
-Most are trivial, many are outdated, many are also NON-FUNCTIONAL outside of the context of the
-poster, and few (if any) are even worth looking at.
+To avoid outright plagiarism, study the basic logic flow for the applicable sample code,
+THEN apply it to writing equivalent code, for any code 'borrowed' from open source
+projects that are NOT mine, avoiding any licensing issues.
 
+Under NO circumstances are copy-pasted examples from 'stack overflow' (or similar low quality public
+'answer' sites) be used.  Most such "solutions" are trivial, many are outdated, many are also NON-
+FUNCTIONAL outside of the context of the poster, and few (if any) are even worth looking at.
 

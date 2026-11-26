@@ -1,0 +1,20 @@
+CODE STYLE GUIDE
+================
+
+C/C++/Java-like: Allman style, 2-space indent, no hard tabs (except Makefiles). Curly braces always on own line. No '} else {'. Prefer fprintf over printf. No cout. Use fgets, not gets. Prototypes required; (void) for no args. Return types explicit. Inline functions static.
+
+Naming: Descriptive. Avoid single-char. API CamelHump with subsystem prefix preferred. Static/file-local: __prefix. #defines ALL_CAPS. Magic numbers: #define or document.
+
+Memory: Prefer structures over many small allocs. Variable-length arrays at end of struct. Use WBAlloc/WBReAlloc/WBFree when needed. Reference counting for shared/threaded objects. Constructor/Destroy for persistent objects.
+
+Returns: POSIX-like. NULL = failure for pointers. Zero success for integers (negative/positive for errors). INVALID_FILE_HANDLE or -1 for bad handles. No HRESULT style.
+
+Platform: Prefer static linking. No .NET/managed. #if blocks for Linux/FreeBSD/Win32. Win32 targets Win32 API, Windows 7+ compatible, minimize external deps.
+
+Error paths: Prefer goto error_exit with NULL/-1 pre-init for cleanup. Check divisors; fail gracefully. Debug via WB_WARN_PRINT or fprintf(stderr).
+
+Refactoring/generation: Only when requested. Minimal changes. No unrequested new functions or splits. One-time utilities inline or static in same file. Do not change signatures without instruction. Keep style/flow.
+
+Sample code: Prefer author's repo first. Adapt (do not copy) from major OSS/docs. Never copy Stack Overflow. No copyrighted code as-is.
+
+HTML/XML/JS: Hierarchical Allman-like indent, 2 spaces. Tags align. Prefer relative units (vh/vw/rem). High contrast. Styles: global in <style>, single-use inline. No excessive classes. Minify only for deploy.
