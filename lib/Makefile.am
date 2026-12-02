@@ -58,7 +58,8 @@ endif
 
 
 # all CFLAGS will include these things (regardless)
-AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILD
+AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILD \
+            -ffunction-sections -fdata-sections
 
 # determine debug or release for the library that I link with X11workbench
 

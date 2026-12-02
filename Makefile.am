@@ -102,7 +102,8 @@ else
 
 endif
 
-AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILD
+AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILDv \
+            -ffunction-sections -fdata-sections
 
 if NO_DEBUG
 

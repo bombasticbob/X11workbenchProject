@@ -97,11 +97,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-
 #include "platform_helper.h" // includes X11 headers as well
 #include "window_helper.h"
 #include "file_help.h"
-//#include "draw_text.h"
 
 #ifdef HAVE_MALLOC_USABLE_SIZE
 #ifdef __FreeBSD__
@@ -3953,11 +3951,14 @@ int iRval = -1;
   return iRval;
 }
 
+#define SEARCH_PATH_AGGRESSIVE
 char * WBSearchPath(const char *szFileName)
 {
 char *pRval = NULL;
 const char *p1, *pCur, *pPath;
+#ifdef SEARCH_PATH_AGGRESSIVE
 char *p2;
+#endif // SEARCH_PATH_AGGRESSIVE
 int iTemp, cbRval;
 
 
@@ -4067,6 +4068,7 @@ no_stat:
 
       pPath = pCur = p1 = NULL; // make sure I NULL them out (prevent pointer re-use)
 
+#ifdef SEARCH_PATH_AGGRESSIVE
       // if I get here I should check ONE MORE TIME at the location of X11workbench in case
       // it was installed into a non-standard path someplace and I need one of its utilities
 
@@ -4092,9 +4094,11 @@ no_stat:
           p2 = NULL;
         }
       }
+#endif // SEARCH_PATH_AGGRESSIVE
 
       p1 = NULL; // prevents pointer re-use
 
+#ifdef SEARCH_PATH_AGGRESSIVE
       if(p2)
       {
         strlcpy(pRval, p2, cbRval);         // the path for X11workbench's install directory
@@ -4104,6 +4108,7 @@ no_stat:
                        "%s.%d - trying \"%s\"\n", __FUNCTION__, __LINE__, pRval);
       }
       else // could not find, nor get path info
+#endif // SEARCH_PATH_AGGRESSIVE
       {
         WBFree(pRval);
         pRval = NULL;
@@ -4342,11 +4347,147 @@ char *pRval = WBTempFile0(szExt);
 // EXTERNAL APPLICATION EXECUTION
 ///////////////////////////////////
 
+int WBGetProcessState(WB_PROCESS_ID idProcess, WB_INT32 *pExitCode)
+{
+#ifdef WIN32
+  int iRval = -1;
+  HANDLE hProcess = idProcess.hProcess; //OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, idProcess);
+  DWORD dwWait, dwTemp = -1;
+
+  if(pExitCode)
+    *pExitCode = -1;;
+
+  if(hProcess == INVALID_HANDLE_VALUE)
+  {
+    if(idProcess.uiProcessID != 0) // for now this indicates valid.  process 0 is inaccessible
+      return idProcess.iCachedExitCode; // return cached value
+
+    return -1;
+  }
+
+  dwWait = WaitForMultipleObjects(1, &hProcess, FALSE, 10);
+
+  if(dwWait == WAIT_TIMEOUT)
+  {
+    iRval = 1; // still running
+  }
+  else if(dwWait == WAIT_OBJECT_0) // process has stopped
+  {
+    iRval = 0;
+  }
+  else // if(dwWait == WAIT_ABANDONED_0)
+  {
+    iRval = -1;  // like 'quit' baby, quit!
+  }
+
+  if(!iRval)
+  {
+    if(GetExitCodeProcess(hProcess, &dwTemp))
+    {
+      if(pExitCode)
+        *pExitCode = dwTemp;
+      idProcess.iCachedExitCode = dwTemp;
+    }
+    else
+    {
+      iRval = -1; // oops
+    }
+
+    CloseHandle(idProcess.hProcess); // clean up
+    idProcess.hProcess = INVALID_HANDLE_VALUE; //  because I closed it
+  }
+
+//  CloseHandle(hProcess);
+  return iRval;
+
+#else // WIN32
+  int iStat, iRval;
+
+  // for waitpid(), if WNOHANG is specified and there are no stopped, continued or exited children, 0 is returned
+
+  iStat = 0;
+  iRval = waitpid(idProcess, &iStat, WNOHANG); // note this might return non-zero for stopped or continued processes
+
+  if(iRval > 0 && (iRval == (int)idProcess || (int)idProcess == -1 || (int)idProcess == 0))
+  {
+    if(WIFEXITED(iStat))                   // test if process exits also.
+    {
+      if(pExitCode)
+      {
+        *pExitCode = (WB_INT32)WEXITSTATUS(iStat);
+      }
+
+      return 0; // not running
+    }
+
+    return 1; // still running
+  }
+
+  if(iRval > 0)
+  {
+    WB_ERROR_PRINT("ERROR:  %s - waitpid returns %d, but does not match %d\n",
+                   __FUNCTION__, iRval, (int)idProcess);
+  }
+
+  return -1; // error
+#endif // WIN32
+}
+
+
+static WB_FILE_HANDLE process_standard_handle(WB_FILE_HANDLE hF, const char *szDefault, int iDir)
+{
+WB_FILE_HANDLE hRval = WB_INVALID_FILE_HANDLE;
+
+
+  if(hF == WB_INVALID_FILE_HANDLE) // re-dir to/from /dev/null
+  {
+#ifndef WIN32
+    hRval = open(szDefault, iDir, 0);
+#else // WIN32
+    SECURITY_DESCRIPTOR *pSD = (SECURITY_DESCRIPTOR *)WBAlloc(SECURITY_DESCRIPTOR_MIN_LENGTH);
+
+    if(pSD)
+    {
+      SECURITY_ATTRIBUTES sa;
+
+      InitializeSecurityDescriptor(pSD,SECURITY_DESCRIPTOR_REVISION);
+
+      sa.nLength = sizeof(sa);
+      sa.lpSecurityDescriptor = pSD;
+      sa.bInheritHandle = TRUE; // what a pain
+
+      hRval = CreateFile(szDefault, iDir, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                         &sa, OPEN_EXISTING, NULL, NULL);
+      WBFree(pSD);
+    }
+#endif // WIN32
+  }
+  else
+  {
+#ifndef WIN32
+    hRval = dup(hF);
+#else // WIN32
+    if(!DuplicateHandle(GetCurrentProcess(), hF,
+                        GetCurrentProcess(), &hIn, GENERIC_READ,
+                        TRUE, 0))
+    {
+      hRval = WB_INVALID_FILE_HANDLE;
+    }
+#endif // WIN32
+  }
+
+  return hRval;
+}
+
+
 WB_PROCESS_ID WBRunAsyncPipeV(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_FILE_HANDLE hStdErr,
                               const char *szAppName, va_list va)
 {
 const char *pArg;//, *pPath;
 char *pCur, *p1, *pAppName = NULL;
+WB_PROCESS_ID hRval = WB_INVALID_PROCESS_ID;
+WB_FILE_HANDLE hIn, hOut, hErr;
+
 #ifdef WIN32
 STARTUPINFO si;
 PROCESS_INFORMATION pi;
@@ -4355,8 +4496,6 @@ char **argv;
 int i1, nItems, cbItems;
 va_list va2;
 #endif // WIN32
-WB_PROCESS_ID hRval = WB_INVALID_PROCESS_ID;
-WB_FILE_HANDLE hIn, hOut, hErr;
 
 
   // NOTE:  to avoid zombies, must assign SIGCHLD to 'SIG_IGN' or process them correctly
@@ -4371,132 +4510,23 @@ WB_FILE_HANDLE hIn, hOut, hErr;
   if(!pAppName)
     return WB_INVALID_PROCESS_ID;
 
-  if(hStdIn == WB_INVALID_FILE_HANDLE) // re-dir to/from /dev/null
-  {
 #ifndef WIN32
-    hIn = open("/dev/null", O_RDONLY, 0);
+  hIn = process_standard_handle(hStdIn, "/dev/null", O_RDONLY);
+  hOut = process_standard_handle(hStdOut, "/dev/null", O_WRONLY);
+
+  // TODO:  should I duplicate stdout if stderr is invalid?  Probably not...
+  hErr = process_standard_handle(hStdErr, "/dev/null", O_WRONLY);
 #else // WIN32
-    SECURITY_DESCRIPTOR *pSD = (SECURITY_DESCRIPTOR *)WBAlloc(SECURITY_DESCRIPTOR_MIN_LENGTH);
+  hIn = process_standard_handle(hStdIn, "NUL", GENERIC_READ);
+  hOut = process_standard_handle(hStdOut, "NUL", GENERIC_WRITE);
 
-    if(pSD)
-    {
-      SECURITY_ATTRIBUTES sa;
-
-      InitializeSecurityDescriptor(pSD,SECURITY_DESCRIPTOR_REVISION);
-
-      sa.nLength = sizeof(sa);
-      sa.lpSecurityDescriptor = pSD;
-      sa.bInheritHandle = TRUE; // what a pain
-
-      hIn = CreateFile("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                       &sa, OPEN_EXISTING, NULL, NULL);
-      WBFree(pSD);
-    }
+  // TODO:  should I duplicate stdout if stderr is invalid?  Probably not...
+  hErr = process_standard_handle(hStdErr, "NUL", GENERIC_WRITE);
 #endif // WIN32
-  }
-  else
-  {
-#ifndef WIN32
-    hIn = dup(hStdIn);
-#else // WIN32
-    if(!DuplicateHandle(GetCurrentProcess(), hStdIn,
-                        GetCurrentProcess(), &hIn, GENERIC_READ,
-                        TRUE, 0))
-    {
-      hIn = WB_INVALID_FILE_HANDLE;
-    }
-#endif // WIN32
-  }
 
-  if(hStdOut == WB_INVALID_FILE_HANDLE) // re-dir to/from /dev/null
-  {
-#ifndef WIN32
-    hOut = open("/dev/null", O_WRONLY, 0);
-#else // WIN32
-    SECURITY_DESCRIPTOR *pSD = (SECURITY_DESCRIPTOR *)WBAlloc(SECURITY_DESCRIPTOR_MIN_LENGTH);
-
-    if(pSD)
-    {
-      SECURITY_ATTRIBUTES sa;
-
-      InitializeSecurityDescriptor(pSD,SECURITY_DESCRIPTOR_REVISION);
-
-      sa.nLength = sizeof(sa);
-      sa.lpSecurityDescriptor = pSD;
-      sa.bInheritHandle = TRUE; // what a pain
-
-      hOut = CreateFile("NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                        &sa, OPEN_EXISTING, 0, NULL);
-      WBFree(pSD);
-    }
-#endif // WIN32
-  }
-  else
-  {
-#ifndef WIN32
-    hOut = dup(hStdOut);
-#else // WIN32
-    if(!DuplicateHandle(GetCurrentProcess(), hStdOut,
-                        GetCurrentProcess(), &hOut, GENERIC_WRITE,
-                        TRUE, 0))
-    {
-      hOut = WB_INVALID_FILE_HANDLE;
-    }
-#endif // WIN32
-  }
-
-  if(hStdErr == WB_INVALID_FILE_HANDLE) // re-dir to/from /dev/null
-  {
-#ifndef WIN32
-    hErr = open("/dev/null", O_WRONLY, 0);
-#else // WIN32
-#ifdef DEBUG_STDERR_TO_STDOUT
-    if(hStdOut != WB_INVALID_FILE_HANDLE)
-    {
-      if(!DuplicateHandle(GetCurrentProcess(), hStdOut,
-                          GetCurrentProcess(), &hErr, GENERIC_WRITE,
-                          TRUE, 0))
-      {
-        hErr = WB_INVALID_FILE_HANDLE;
-      }
-    }
-    else
-#endif // DEBUG_STDERR_TO_STDOUT
-    {
-      SECURITY_DESCRIPTOR *pSD = (SECURITY_DESCRIPTOR *)WBAlloc(SECURITY_DESCRIPTOR_MIN_LENGTH);
-
-      if(pSD)
-      {
-        SECURITY_ATTRIBUTES sa;
-
-        InitializeSecurityDescriptor(pSD,SECURITY_DESCRIPTOR_REVISION);
-
-        sa.nLength = sizeof(sa);
-        sa.lpSecurityDescriptor = pSD;
-        sa.bInheritHandle = TRUE; // what a pain
-
-        hErr = CreateFile("NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                          &sa, OPEN_EXISTING, 0, NULL);
-        WBFree(pSD);
-      }
-    }
-#endif // WIN32
-  }
-  else
-  {
-#ifndef WIN32
-    hErr = dup(hStdErr);
-#else // WIN32
-    if(!DuplicateHandle(GetCurrentProcess(), hStdErr,
-                        GetCurrentProcess(), &hErr, GENERIC_WRITE,
-                        TRUE, 0))
-    {
-      hErr = WB_INVALID_FILE_HANDLE;
-    }
-#endif // WIN32
-  }
-
+  // --------------------------------------------------------
   // if file handle duplication fails, exit now with an error
+  // --------------------------------------------------------
 
   if(hIn == WB_INVALID_FILE_HANDLE ||
      hOut == WB_INVALID_FILE_HANDLE ||
@@ -4504,30 +4534,25 @@ WB_FILE_HANDLE hIn, hOut, hErr;
   {
 //    WB_ERROR_PRINT("TEMPORARY:  %s hIn=%d hOut=%d hErr=%d\n", __FUNCTION__, hIn, hOut, hErr);
 
+#ifndef WIN32
     if(hIn != WB_INVALID_FILE_HANDLE)
-    {
-#ifndef WIN32
       close(hIn);
-#else // WIN32
-      CloseHandle(hIn);
-#endif // WIN32
-    }
+
     if(hOut != WB_INVALID_FILE_HANDLE)
-    {
-#ifndef WIN32
       close(hOut);
-#else // WIN32
-      CloseHandle(hOut);
-#endif // WIN32
-    }
+
     if(hErr != WB_INVALID_FILE_HANDLE)
-    {
-#ifndef WIN32
       close(hErr);
 #else // WIN32
+    if(hIn != WB_INVALID_FILE_HANDLE)
+      CloseHandle(hIn);
+
+    if(hOut != WB_INVALID_FILE_HANDLE)
+      CloseHandle(hOut);
+
+    if(hErr != WB_INVALID_FILE_HANDLE)
       CloseHandle(hErr);
 #endif // WIN32
-    }
 
     if(pAppName != szAppName)
     {
@@ -4751,6 +4776,296 @@ WB_FILE_HANDLE hIn, hOut, hErr;
 }
 
 
+WB_PROCESS_ID WBRunAsyncPipeArg(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_FILE_HANDLE hStdErr,
+                                const char *szAppName, int argc, char *argv0[])
+{
+const char *pArg;//, *pPath;
+char *pCur, *pAppName = NULL;
+const char *pArgZero;
+WB_PROCESS_ID hRval = WB_INVALID_PROCESS_ID;
+WB_FILE_HANDLE hIn, hOut, hErr;
+
+#ifdef WIN32
+char *p1;
+STARTUPINFO si;
+PROCESS_INFORMATION pi;
+#else // WIN32
+char **argv;
+int i1, cbItems;
+#endif // WIN32
+
+
+  // NOTE:  to avoid zombies, must assign SIGCHLD to 'SIG_IGN' or process them correctly
+  //        (this is done in 'WBInit')
+
+  hIn = hOut = hErr = WB_INVALID_FILE_HANDLE; // by convention (WIN32 needs this anyway)
+
+  // FIRST, locate 'szAppName'
+
+  pAppName = WBSearchPath(szAppName);
+
+  if(!pAppName)
+    return WB_INVALID_PROCESS_ID;
+
+#ifndef WIN32
+  hIn = process_standard_handle(hStdIn, "/dev/null", O_RDONLY);
+  hOut = process_standard_handle(hStdOut, "/dev/null", O_WRONLY);
+
+  // TODO:  should I duplicate stdout if stderr is invalid?  Probably not...
+  hErr = process_standard_handle(hStdErr, "/dev/null", O_WRONLY);
+#else // WIN32
+  hIn = process_standard_handle(hStdIn, "NUL", GENERIC_READ);
+  hOut = process_standard_handle(hStdOut, "NUL", GENERIC_WRITE);
+
+  // TODO:  should I duplicate stdout if stderr is invalid?  Probably not...
+  hErr = process_standard_handle(hStdErr, "NUL", GENERIC_WRITE);
+#endif // WIN32
+
+  // --------------------------------------------------------
+  // if file handle duplication fails, exit now with an error
+  // --------------------------------------------------------
+
+  if(hIn == WB_INVALID_FILE_HANDLE ||
+     hOut == WB_INVALID_FILE_HANDLE ||
+     hErr == WB_INVALID_FILE_HANDLE)
+  {
+//    WB_ERROR_PRINT("TEMPORARY:  %s hIn=%d hOut=%d hErr=%d\n", __FUNCTION__, hIn, hOut, hErr);
+
+#ifndef WIN32
+    if(hIn != WB_INVALID_FILE_HANDLE)
+      close(hIn);
+
+    if(hOut != WB_INVALID_FILE_HANDLE)
+      close(hOut);
+
+    if(hErr != WB_INVALID_FILE_HANDLE)
+      close(hErr);
+#else // WIN32
+    if(hIn != WB_INVALID_FILE_HANDLE)
+      CloseHandle(hIn);
+
+    if(hOut != WB_INVALID_FILE_HANDLE)
+      CloseHandle(hOut);
+
+    if(hErr != WB_INVALID_FILE_HANDLE)
+      CloseHandle(hErr);
+#endif // WIN32
+
+    if(pAppName != szAppName)
+    {
+      WBFree(pAppName);
+    }
+
+    return WB_INVALID_PROCESS_ID;
+  }
+
+#ifdef WIN32
+
+  // get application name from path, minus path
+  p1 = _tcsrchr((TCHAR *)pAppName, '\\');
+  if(p1)
+  {
+    pCur = WBCopyString(p1 + 1); // just the name
+  }
+  else
+  {
+    pCur = WBCopyString(pAppName);
+  }
+
+  memset(&si, 0, sizeof(si));
+  memset(&pi, 0, sizeof(pi));
+
+  si.cb = sizeof(si);
+
+  si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+  si.hStdInput = hIn;
+  si.hStdOutput = hOut;
+  si.hStdError = hErr;
+
+  // make sure it is hidden
+  si.wShowWindow = SW_HIDE;
+
+  // build the command line
+  for(i1=1; i1 < argc; i1++)
+  {
+    pArg = argv0[i1];
+    if(!pArg)
+    {
+      pArg = "";
+    }
+
+    WBCatString(&pCur, _T(" "));
+
+    // if the parameter contains a space, windows requires quotes.
+    if(strchr(pArg, ' '))
+    {
+      if(strchr(pArg, '"'))
+      {
+        WBCatString(&pCur, "'");
+        WBCatString(&pCur, pArg); // caller must add quotes as needed
+        WBCatString(&pCur, "'");
+      }
+      else
+      {
+        WBCatString(&pCur, "\"");
+        WBCatString(&pCur, pArg); // caller must add quotes as needed
+        WBCatString(&pCur, "\"");
+      }
+    }
+    else
+      WBCatString(&pCur, pArg); // caller must add quotes as needed
+  }
+
+  if(CreateProcess(pAppName, pCur, NULL, NULL, TRUE, NORMAL_PRIORITY_CLASS,
+                   NULL, NULL, &si, &pi))  // it worked?
+  {
+      // wait for process to complete before continuing...
+
+//        SetCursor(LoadCursor(NULL, IDC_WAIT));
+    hRval.uiProcessID = pi.dwProcessId;
+    hRval.hProcess = pi.hProcess;
+    hRval.iCachedExitCode = -1;
+
+    WaitForInputIdle(pi.hProcess, 1000); // wait up to 1 sec to help it run
+  }
+  else
+  {
+    hRval = WB_INVALID_PROCESS_ID;
+  }
+
+  WBFree(pCur);
+//  pCur = NULL;
+
+  CloseHandle(hIn);
+  CloseHandle(hOut);
+  CloseHandle(hErr);
+
+#else // WIN32
+
+  // determine memory requirement
+  cbItems = 2 * sizeof(char *) + strlen(szAppName) + 1;
+
+  pArgZero = strrchr(szAppName, '/'); // this is potentially the name argument
+  if(pArgZero)
+    pArgZero++;
+  else
+    pArgZero = szAppName;
+
+
+  for(i1=0; i1 < argc; i1++)
+  {
+    pArg = argv0[i1];
+    if(!i1)
+    {
+      if(!pArg || !*pArg)
+        pArg = pArgZero;  // use the 'corrected' application file name
+      else
+        pArgZero = pArg;  // use whatever the caller specified
+    }
+    else if(!pArg)
+      continue; // just ignore it
+
+    cbItems += strlen(pArg) + 1 + sizeof(char *);
+  }
+
+  argv = (char **)WBAlloc(64 + cbItems);
+  if(!argv)
+  {
+    close(hIn);
+    close(hOut);
+    close(hErr);
+
+    if(pAppName != szAppName)
+    {
+      WBFree(pAppName);
+    }
+
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (1)\n", __FUNCTION__);
+    return WB_INVALID_FILE_HANDLE;
+  }
+
+  pCur = (char *)(argv + argc + 2); // enough room for argument pointers
+
+  argv[0] = pCur;
+  strcpy(pCur, pArgZero); // the name argument to pass
+  pCur += strlen(pCur) + 1;
+
+  for(i1=1; i1 < argc; i1++)
+  {
+    pArg = argv0[i1];
+    strcpy(pCur, pArg); // having already tested for 'big enough' it's ok to use strcpy here
+
+    argv[i1] = pCur;
+    pCur += strlen(pCur) + 1;
+  }
+
+  argv[argc] = NULL; // by convention I must do this
+
+  // now that I have a valid 'argv' I can spawn the process.
+  // I will return the PID so that the caller can wait on it
+
+  hRval = vfork();
+
+  if(!hRval) // the 'forked' process
+  {
+    // vfork jumps here FIRST and temporarily suspends the calling thread
+    // it also does NOT make a copy of memory so I must treat it as 'read only'
+
+    if(dup2(hIn, 0) != -1 && dup2(hOut, 1) != -1 && dup2(hErr, 2) != -1) // stdin, stdout, stderr
+    {
+      static const char szMsg[]="ERROR: 'execve()' failure\n";
+      extern char **environ; // this is what the man page says to do (it's part of libc)
+
+      // TODO:  customize environment?
+
+      signal(SIGHUP, SIG_IGN); // ignore 'HUP' signal before 'setsid' call ['daemon()' does this]
+      setsid(); // so that I am my own process group (NOTE doing this might make it impossible to get the exit status... must verify everywhere)
+      signal(SIGHUP, SIG_DFL); // restore default handling of 'HUP' ['daemon()' does this]
+
+      execve(pAppName, argv, environ); // NOTE:  execute clears all existing signal handlers back to 'default' but retains 'ignored' signals
+
+      write(2, szMsg, sizeof(szMsg) - 1); // stderr is still 'the old one' at this point
+      fsync(2);
+
+      // TODO:  if execve fails, should I forcibly close the duplicated handles??
+//      close(0);
+//      close(1);
+//      close(2);
+    }
+    else
+    {
+      static const char szMsg[]="ERROR: 'dup2()' failure\n";
+      write(2, szMsg, sizeof(szMsg) - 1); // stderr is still 'the old one' at this point
+    }
+
+    close(hIn); // explicitly close these if I get here
+    close(hOut);
+    close(hErr);
+
+    _exit(-1); // should never get here, but this must be done if execve fails
+  }
+
+  // once I've forked, I don't have to worry about copied memory or shared memory
+  // and it's safe to free the allocated 'argv' array.
+
+  WBFree(argv);
+
+  close(hIn); // closing my copies of these - the originator runs this code
+  close(hOut);
+  close(hErr);
+
+#endif // WIN32
+
+  if(pAppName != szAppName)
+  {
+    WBFree(pAppName);
+  }
+
+
+  return hRval;
+}
+
+
 WB_PROCESS_ID WBRunAsync(const char *szAppName, ...)
 {
 WB_PROCESS_ID idRval;
@@ -4767,10 +5082,22 @@ va_list va;
   {
     WB_ERROR_PRINT("Unable to run '%s'\n", szAppName);
   }
-//  else
-//  {
-//    WB_ERROR_PRINT("Running '%s' - pid=%d\n", szAppName, idRval);
-//  }
+
+  return idRval;
+}
+
+WB_PROCESS_ID WBRunAsyncArg(const char *szAppName, int argc, char *argv[])
+{
+WB_PROCESS_ID idRval;
+
+
+  idRval = WBRunAsyncPipeArg(WB_INVALID_FILE_HANDLE, WB_INVALID_FILE_HANDLE,
+                           WB_INVALID_FILE_HANDLE, szAppName, argc, argv);
+
+  if(WB_PROCESS_ID_INVALID(idRval))
+  {
+    WB_ERROR_PRINT("Unable to run '%s'\n", szAppName);
+  }
 
   return idRval;
 }
@@ -4794,106 +5121,48 @@ va_list va;
 #define WBRUNRESULT_BUFFER_MINSIZE 65536
 #define WBRUNRESULT_BYTES_TO_READ 256
 
-static char * WBRunResultInternal(WB_FILE_HANDLE hStdIn, WB_INT32 *pExitCode, const char *szAppName, va_list va)
+// NOTE:  this closes the process and pipe handle(s) when it finishes
+void read_pipe_until_process_dies(WB_PROCESS_ID idRval, WB_FILE_HANDLE hP[2], WB_INT32 *pExitCode, char **ppBuf, int *pcbBuf)
 {
-WB_PROCESS_ID idRval;
+char *p1, *p2, *pBuf;
+int iRunning, iStat, i1, i2, cbBuf;
 #ifdef WIN32
 DWORD cb1;
 #endif // WIN32
-WB_FILE_HANDLE hP[2]; // [0] is read end, [1] is write end
-char *p1, *p2, *pRval;
-int i2, iRunning;
-#ifndef WIN32
-int i1, iStat;
-#endif // WIN32
-/*unsigned*/ int cbBuf;
 
-
-  cbBuf = WBRUNRESULT_BUFFER_MINSIZE;
-  pRval = WBAlloc(cbBuf);
-
-  if(!pRval)
-  {
-    return NULL;
-  }
-
-  // use WBRunAsyncPipeV to create a process, with all stdout piped to a char * buffer capture
-  // stdin and stderr still piped to/from /dev/null
-
-  // create an anonymous pipe.  hP[0] is the INPUT pipe, hP[1] is the OUTPUT pipe
-  // this is important in windows.  for POSIX it doesn't really matter which one you use,
-  // but by convention [0] will be input, [1] will be output
-
-  hP[0] = hP[1] = WB_INVALID_FILE_HANDLE;
-
-#ifdef WIN32 /* the WINDOWS way */
-  if(!CreatePipe(&(hP[0]), &(hP[1]), NULL, 0))
-#else // !WIN32 (everybody else)
-  if(0 > pipe(hP))
-#endif // WIN32
-  {
-    WBFree(pRval);
-//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
-    return NULL;
-  }
-
-#ifdef WIN32 /* the WINDOWS way */
-  SetHandleInformation(hP[1], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
-#endif // WIN32
-
-  idRval = WBRunAsyncPipeV(hStdIn, hP[1], // the 'write' end is passed as stdout
-                           WB_INVALID_FILE_HANDLE, szAppName, va);
-
-  if(WB_PROCESS_ID_INVALID(idRval))
-  {
-//    WB_ERROR_PRINT("TEMPORARY:  %s failed to run \"%s\" errno=%d\n", __FUNCTION__, szAppName, errno);
-
-#ifdef WIN32 /* the WINDOWS way */
-    CloseHandle(hP[0]);
-    CloseHandle(hP[1]);
-#else // !WIN32 (everybody else)
-    close(hP[0]);
-    close(hP[1]);
-#endif // WIN32
-
-    return NULL;
-  }
-
-#ifndef WIN32
-  close(hP[1]); // by convention, this will 'widow' the read end of the pipe once the process is done with it
-  hP[1] = INVALID_HANDLE_VALUE;
-
-  fcntl(hP[0], F_SETFL, O_NONBLOCK); // set non-blocking I/O
-#endif // WIN32
 
   // so long as the process is alive, read data from the pipe and stuff it into the output buffer
   // (the buffer will need to be reallocated periodically if it fills up)
 
-  p1 = pRval;
+  cbBuf = *pcbBuf;
+  pBuf = p1 = *ppBuf; // assumes non-NULL ppBuf, *ppBuf, and cbRval > 0
+
   *p1 = 0;       // always do this
   iRunning = 1;  // iRunning will be used as a flag to indicate the process exited.
 
   while(1)
   {
     i2 = WBRUNRESULT_BYTES_TO_READ; // number of bytes to read at one time
-    if((p1 - pRval) + i2 >= cbBuf) // enough room for it?
+    if((p1 - pBuf) + i2 >= cbBuf) // enough room for it?
     {
-      i2 = cbBuf - (p1 - pRval);
+      i2 = cbBuf - (p1 - pBuf);
       if(i2 < WBRUNRESULT_BYTES_TO_READ / 8) // time to re-allocate
       {
-        p2 = WBReAlloc(pRval, cbBuf + WBRUNRESULT_BUFFER_MINSIZE / 2);
+        p2 = WBReAlloc(*ppBuf, *pcbBuf + WBRUNRESULT_BUFFER_MINSIZE / 2);
         if(!p2)
         {
-          WBFree(pRval);
-          pRval = NULL;
+          WBFree(*ppBuf);
+          *ppBuf = NULL;
 
 //          WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (4)\n", __FUNCTION__);
           break;
         }
 
-        cbBuf += WBRUNRESULT_BUFFER_MINSIZE / 2;
-        p1 = p2 + (p1 - pRval);
-        pRval = p2;
+        *pcbBuf += WBRUNRESULT_BUFFER_MINSIZE / 2;
+        cbBuf = *pcbBuf;
+
+        p1 = p2 + (p1 - *ppBuf);
+        pBuf = *ppBuf = p2;
         i2 = WBRUNRESULT_BYTES_TO_READ;
       }
     }
@@ -5010,6 +5279,8 @@ check_pipe_no_data_avail:
       {
         iRunning = 0; // my flag that it's not running
         WBDelay(5000); // wait for a bit to make sure the I/O completes
+
+        *pExitCode = (WB_INT32)WEXITSTATUS(iStat);  // make sure I report this
       }
       else
       {
@@ -5026,97 +5297,161 @@ check_pipe_no_data_avail:
   close(hP[0]); // done with the pipe - close it now
 
 #endif // WIN32
+}
+
+
+static char * WBRunResultInternal(WB_FILE_HANDLE hStdIn, WB_INT32 *pExitCode,
+                                  const char *szAppName, va_list va)
+{
+WB_PROCESS_ID idRval;
+#ifdef WIN32
+DWORD cb1;
+#endif // WIN32
+WB_FILE_HANDLE hP[2]; // [0] is read end, [1] is write end
+char *pRval;
+/*unsigned*/ int cbBuf;
+
+
+  cbBuf = WBRUNRESULT_BUFFER_MINSIZE;
+  pRval = WBAlloc(cbBuf);
+
+  if(!pRval)
+  {
+    return NULL;
+  }
+
+  // use WBRunAsyncPipeV to create a process, with all stdout piped to a char * buffer capture
+  // stdin and stderr still piped to/from /dev/null
+
+  // create an anonymous pipe.  hP[0] is the INPUT pipe, hP[1] is the OUTPUT pipe
+  // this is important in windows.  for POSIX it doesn't really matter which one you use,
+  // but by convention [0] will be input, [1] will be output
+
+  hP[0] = hP[1] = WB_INVALID_FILE_HANDLE;
+
+#ifdef WIN32 /* the WINDOWS way */
+  if(!CreatePipe(&(hP[0]), &(hP[1]), NULL, 0))
+#else // !WIN32 (everybody else)
+  if(0 > pipe(hP))
+#endif // WIN32
+  {
+    WBFree(pRval);
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
+    return NULL;
+  }
+
+#ifdef WIN32 /* the WINDOWS way */
+  SetHandleInformation(hP[1], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+#endif // WIN32
+
+  idRval = WBRunAsyncPipeV(hStdIn, hP[1], // the 'write' end is passed as stdout
+                           WB_INVALID_FILE_HANDLE, szAppName, va);
+
+  if(WB_PROCESS_ID_INVALID(idRval))
+  {
+//    WB_ERROR_PRINT("TEMPORARY:  %s failed to run \"%s\" errno=%d\n", __FUNCTION__, szAppName, errno);
+
+#ifdef WIN32 /* the WINDOWS way */
+    CloseHandle(hP[0]);
+    CloseHandle(hP[1]);
+#else // !WIN32 (everybody else)
+    close(hP[0]);
+    close(hP[1]);
+#endif // WIN32
+
+    return NULL;
+  }
+
+#ifndef WIN32
+  close(hP[1]); // by convention, this will 'widow' the read end of the pipe once the process is done with it
+  hP[1] = INVALID_HANDLE_VALUE;
+
+  fcntl(hP[0], F_SETFL, O_NONBLOCK); // set non-blocking I/O
+#endif // WIN32
+
+  read_pipe_until_process_dies(idRval, hP, pExitCode, &pRval, &cbBuf);
+    // on error pRval will be NULL
 
 //  WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (4) pRval=%p *pRval=%c\n", __FUNCTION__, pRval, (char)(pRval ? *pRval : 0));
 
   return pRval;
 }
 
-int WBGetProcessState(WB_PROCESS_ID idProcess, WB_INT32 *pExitCode)
+static char * WBRunResultInternalArg(WB_FILE_HANDLE hStdIn, WB_INT32 *pExitCode, const char *szAppName,
+                                     int argc, char *argv[])
 {
-#ifdef WIN32
-  int iRval = -1;
-  HANDLE hProcess = idProcess.hProcess; //OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, idProcess);
-  DWORD dwWait, dwTemp = -1;
+WB_PROCESS_ID idRval;
+int cbBuf;
+WB_FILE_HANDLE hP[2]; // [0] is read end, [1] is write end
+char *pRval;
 
-  if(pExitCode)
-    *pExitCode = -1;;
 
-  if(hProcess == INVALID_HANDLE_VALUE)
+  cbBuf = WBRUNRESULT_BUFFER_MINSIZE;
+  pRval = WBAlloc(cbBuf);
+
+  if(!pRval)
   {
-    if(idProcess.uiProcessID != 0) // for now this indicates valid.  process 0 is inaccessible
-      return idProcess.iCachedExitCode; // return cached value
-
-    return -1;
+    return NULL;
   }
 
-  dwWait = WaitForMultipleObjects(1, &hProcess, FALSE, 10);
+  // use WBRunAsyncPipeV to create a process, with all stdout piped to a char * buffer capture
+  // stdin and stderr still piped to/from /dev/null
 
-  if(dwWait == WAIT_TIMEOUT)
-  {
-    iRval = 1; // still running
-  }
-  else if(dwWait == WAIT_OBJECT_0) // process has stopped
-  {
-    iRval = 0;
-  }
-  else // if(dwWait == WAIT_ABANDONED_0)
-  {
-    iRval = -1;  // like 'quit' baby, quit!
-  }
+  // create an anonymous pipe.  hP[0] is the INPUT pipe, hP[1] is the OUTPUT pipe
+  // this is important in windows.  for POSIX it doesn't really matter which one you use,
+  // but by convention [0] will be input, [1] will be output
 
-  if(!iRval)
-  {
-    if(GetExitCodeProcess(hProcess, &dwTemp))
-    {
-      if(pExitCode)
-        *pExitCode = dwTemp;
-      idProcess.iCachedExitCode = dwTemp;
-    }
-    else
-    {
-      iRval = -1; // oops
-    }
+  hP[0] = hP[1] = WB_INVALID_FILE_HANDLE;
 
-    CloseHandle(idProcess.hProcess); // clean up
-    idProcess.hProcess = INVALID_HANDLE_VALUE; //  because I closed it
-  }
-
-//  CloseHandle(hProcess);
-  return iRval;
-
-#else // WIN32
-  int iStat, iRval;
-
-  // for waitpid(), if WNOHANG is specified and there are no stopped, continued or exited children, 0 is returned
-
-  iStat = 0;
-  iRval = waitpid(idProcess, &iStat, WNOHANG); // note this might return non-zero for stopped or continued processes
-
-  if(iRval > 0 && (iRval == (int)idProcess || (int)idProcess == -1 || (int)idProcess == 0))
-  {
-    if(WIFEXITED(iStat))                   // test if process exits also.
-    {
-      if(pExitCode)
-      {
-        *pExitCode = (WB_INT32)WEXITSTATUS(iStat);
-      }
-
-      return 0; // not running
-    }
-
-    return 1; // still running
-  }
-
-  if(iRval > 0)
-  {
-    WB_ERROR_PRINT("ERROR:  %s - waitpid returns %d, but does not match %d\n",
-                   __FUNCTION__, iRval, (int)idProcess);
-  }
-
-  return -1; // error
+#ifdef WIN32 /* the WINDOWS way */
+  if(!CreatePipe(&(hP[0]), &(hP[1]), NULL, 0))
+#else // !WIN32 (everybody else)
+  if(0 > pipe(hP))
 #endif // WIN32
+  {
+    WBFree(pRval);
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
+    return NULL;
+  }
+
+#ifdef WIN32 /* the WINDOWS way */
+  SetHandleInformation(hP[1], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+#endif // WIN32
+
+  idRval = WBRunAsyncPipeArg(hStdIn, hP[1], // the 'write' end is passed as stdout
+                             WB_INVALID_FILE_HANDLE, szAppName, argc, argv);
+
+  if(WB_PROCESS_ID_INVALID(idRval))
+  {
+//    WB_ERROR_PRINT("TEMPORARY:  %s failed to run \"%s\" errno=%d\n", __FUNCTION__, szAppName, errno);
+
+#ifdef WIN32 /* the WINDOWS way */
+    CloseHandle(hP[0]);
+    CloseHandle(hP[1]);
+#else // !WIN32 (everybody else)
+    close(hP[0]);
+    close(hP[1]);
+#endif // WIN32
+
+    return NULL;
+  }
+
+#ifndef WIN32
+  close(hP[1]); // by convention, this will 'widow' the read end of the pipe once the process is done with it
+  hP[1] = INVALID_HANDLE_VALUE;
+
+  fcntl(hP[0], F_SETFL, O_NONBLOCK); // set non-blocking I/O
+#endif // WIN32
+
+  read_pipe_until_process_dies(idRval, hP, pExitCode, &pRval, &cbBuf);
+    // on error pRval will be NULL
+
+
+//  WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (4) pRval=%p *pRval=%c\n", __FUNCTION__, pRval, (char)(pRval ? *pRval : 0));
+
+  return pRval;
 }
+
 
 char *WBRunResult(const char *szAppName, ...)
 {
@@ -5129,6 +5464,16 @@ va_list va;
   pRval = WBRunResultInternal(WB_INVALID_FILE_HANDLE, NULL, szAppName, va);
 
   va_end(va);
+
+  return pRval;
+}
+
+char *WBRunResultArg(const char *szAppName, int argc, char *argv[])
+{
+char *pRval;
+
+
+  pRval = WBRunResultInternalArg(WB_INVALID_FILE_HANDLE, NULL, szAppName, argc, argv);
 
   return pRval;
 }
@@ -5154,6 +5499,26 @@ va_list va;
   }
 
   va_end(va);
+
+  return pRval;
+}
+
+char *WBRunResultArg2(const char *szAppName, int argc, char *argv[])
+{
+char *pRval;
+int32_t nExitCode;
+
+
+  pRval = WBRunResultInternalArg(INVALID_HANDLE_VALUE, &nExitCode, szAppName, argc, argv);
+
+  if(pRval && nExitCode)  // error return
+  {
+//    fprintf(stderr, "%s - %s ended with error code %d\n", __FUNCTION__, szAppName, nExitCode);
+//    fflush(stderr);
+
+    free(pRval);
+    pRval = NULL;
+  }
 
   return pRval;
 }
@@ -5255,9 +5620,9 @@ check_pipe_io_error:
 #endif // WIN32
 
 
-char *RunResult3(const void *pStdin, int cbStdin, const char *szAppName, ...) // windows-specific
+char *WBRunResult3(const void *pStdin, int cbStdin, const char *szAppName, ...)
 {
-#ifdef WIN32
+#ifdef WIN32   // WINDOWS-SPECIFIC IMPLEMENTATION
 char *pRval;
 INT32 nExitCode;
 va_list va;
@@ -5343,7 +5708,7 @@ error_exit:
 
   return pRval;
 
-#else // WIN32
+#else // !WIN32 - means everybody else (POSIX)
 
 char *pRval, *pTemp = NULL;
 va_list va;
@@ -5388,8 +5753,6 @@ bad_file:
     }
 
     lseek(hIn, 0, SEEK_SET); // rewind file
-
-//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (3) temp file \"%s\"\n", __FUNCTION__, pTemp);
   }
 
   pRval = WBRunResultInternal(hIn, NULL, szAppName, va);
@@ -5409,6 +5772,148 @@ bad_file:
 #endif // WIN32
 }
 
+
+char *WBRunResultArg3(const void *pStdin, int cbStdin, const char *szAppName, int argc, char *argv[])
+{
+#ifdef WIN32   // WINDOWS-SPECIFIC IMPLEMENTATION
+char *pRval;
+INT32 nExitCode;
+struct __RunResult3_worker_thread_params xParams = {{INVALID_HANDLE_VALUE,INVALID_HANDLE_VALUE},
+                                                    NULL, 0, INVALID_HANDLE_VALUE, 0, 0 };
+
+
+  // create a pipe and worker thread for stdin using pStdin and cbStdin
+
+  if(!CreatePipe((HANDLE *)&(xParams.hStdin[0]), (HANDLE *)&(xParams.hStdin[1]), NULL, 0))
+  {
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
+    return NULL;
+  }
+
+  SetHandleInformation(xParams.hStdin[0], HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+
+  // start worker thread
+  xParams.hThread = (HANDLE)_beginthreadex(NULL, 65536, __RunResult3_worker_thread,
+                                           &xParams, CREATE_SUSPENDED,
+                                           (unsigned int *)&xParams.dwThreadID);
+
+  if(xParams.hThread == INVALID_HANDLE_VALUE)
+  {
+//    WB_ERROR_PRINT("* ERROR * - unable to create thread, %d (%x) (a)\n",
+//                   GetLastError(), GetLastError());
+    goto error_exit;
+  }
+
+  xParams.pStdin = pStdin;
+  xParams.cbStdin = cbStdin;
+
+  ResumeThread(xParams.hThread);
+
+  while(xParams.dwThreadID && xParams.bStateFlag == 0)
+    Sleep(10); // wait for it to begin (avoid race condition if program does not start)
+
+  pRval = WBRunResultInternalArg(xParams.hStdin[0], &nExitCode, szAppName, argc, argv);
+
+  // wait for worker thread close
+
+  if(pRval && nExitCode)
+  {
+#ifdef _DEBUG
+    {
+      char tbuf[1024];
+      _sntprintf(tbuf, sizeof(tbuf), "%s ended with error code %d\n", szAppName, nExitCode);
+#ifdef __cplusplus
+      ::MessageBox
+#else // __cplusplus
+      MessageBox
+#endif // __cplusplus
+        (NULL, tbuf, "** EXTERNAL APPLICATION ERROR **", MB_OK |  MB_ICONERROR);
+      OutputDebugString(pRval);
+    }
+#endif _DEBUG
+
+    free(pRval);
+    pRval = NULL;
+  }
+
+error_exit:
+
+  xParams.dwThreadID = 0; // tells thread to exit
+
+  if(xParams.hThread != INVALID_HANDLE_VALUE)
+  {
+    while(xParams.bStateFlag > 0)
+      Sleep(10); // wait for it to end
+
+    CloseHandle(xParams.hThread);
+  }
+
+  if(xParams.hStdin[1] != INVALID_HANDLE_VALUE)
+    CloseHandle(xParams.hStdin[1]);
+
+  if(xParams.hStdin[0] != INVALID_HANDLE_VALUE)
+    CloseHandle(xParams.hStdin[0]);
+
+  return pRval;
+
+#else // WIN32
+
+char *pRval, *pTemp = NULL;
+WB_FILE_HANDLE hIn = WB_INVALID_FILE_HANDLE;
+
+
+  if(pStdin && cbStdin > 0)
+  {
+    unsigned int nLen = cbStdin;
+    const unsigned char *szStdInBuf = (const unsigned char *)pStdin;
+
+    pTemp = WBTempFile0(".tmp");
+
+    if(!pTemp)
+    {
+//      WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (1)\n", __FUNCTION__);
+
+      return NULL;
+    }
+
+    hIn = open(pTemp, O_RDWR, 0);
+
+    if(hIn < 0)
+    {
+bad_file:
+      unlink(pTemp);
+      WBFree(pTemp);
+
+//      WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
+
+      return NULL;
+    }
+
+    if(write(hIn, szStdInBuf, nLen) != (ssize_t)nLen)
+    {
+      close(hIn);
+      goto bad_file;
+    }
+
+    lseek(hIn, 0, SEEK_SET); // rewind file
+
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (3) temp file \"%s\"\n", __FUNCTION__, pTemp);
+  }
+
+  pRval = WBRunResultInternalArg(hIn, NULL, szAppName, argc, argv);
+
+  if(pTemp)
+  {
+    close(hIn);
+    unlink(pTemp);
+
+    WBFree(pTemp);
+  }
+
+  return pRval;
+
+#endif // WIN32
+}
 
 
 char *WBRunResultWithInput(const char *szStdInBuf, const char *szAppName, ...)
@@ -5440,11 +5945,11 @@ WB_FILE_HANDLE hIn = WB_INVALID_FILE_HANDLE;
 #ifdef WIN32
     hIn = CreateFile(pTemp, GENERIC_READ|GENERIC_WRITE,0,NULL,
                      OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if(hIn == INVALID_HANDLE_VALUE)
 #else // WIN32
     hIn = open(pTemp, O_RDWR, 0);
-#endif // WIN32
-
     if(hIn < 0)
+#endif // WIN32
     {
 bad_file:
 #ifdef WIN32
@@ -5453,8 +5958,6 @@ bad_file:
       unlink(pTemp);
 #endif // WIN32
       WBFree(pTemp);
-
-//      WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (2)\n", __FUNCTION__);
 
       va_end(va);
       return NULL;
@@ -5493,7 +5996,95 @@ bad_file:
   if(pTemp)
   {
 #ifdef WIN32
+    CloseHandle(hIn);
+    DeleteFile(pTemp);
+#else // WIN32
+    close(hIn);
+    unlink(pTemp);
+#endif // WIN32
+
+    WBFree(pTemp);
+  }
+
+  return pRval;
+}
+
+
+char *WBRunResultWithInputArg(const char *szStdInBuf, const char *szAppName, int argc, char *argv[])
+{
+char *pRval, *pTemp = NULL;
+#ifdef WIN32
+DWORD cb1;
+#endif // WIN32
+WB_FILE_HANDLE hIn = WB_INVALID_FILE_HANDLE;
+
+
+  if(szStdInBuf && *szStdInBuf)
+  {
+    unsigned int nLen = strlen(szStdInBuf);
+
+    pTemp = WBTempFile0(".tmp");
+
+    if(!pTemp)
+    {
+//      WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (1)\n", __FUNCTION__);
+
+      return NULL;
+    }
+
+#ifdef WIN32
+    hIn = CreateFile(pTemp, GENERIC_READ|GENERIC_WRITE,0,NULL,
+                     OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if(hIn == INVALID_HANDLE_VALUE)
+#else // WIN32
+    hIn = open(pTemp, O_RDWR, 0);
+    if(hIn < 0)
+#endif // WIN32
+    {
+bad_file:
+#ifdef WIN32
       DeleteFile(pTemp);
+#else // WIN32
+      unlink(pTemp);
+#endif // WIN32
+      WBFree(pTemp);
+
+      return NULL;
+    }
+
+    if(
+#ifdef WIN32
+       !WriteFile(hIn, szStdInBuf, nLen, &cb1, NULL)
+        || cb1 != nLen
+#else // WIN32
+       write(hIn, szStdInBuf, nLen) != (ssize_t)nLen
+#endif // WIN32
+       )
+    {
+#ifdef WIN32
+      CloseHandle(hIn);
+#else // WIN32
+      close(hIn);
+#endif // WIN32
+      goto bad_file;
+    }
+
+#ifdef WIN32
+    SetFilePointer(hIn, 0, NULL, FILE_BEGIN);
+#else // WIN32
+    lseek(hIn, 0, SEEK_SET); // rewind file
+#endif // WIN32
+
+//    WB_ERROR_PRINT("TEMPORARY:  %s HERE I AM (3) temp file \"%s\"\n", __FUNCTION__, pTemp);
+  }
+
+  pRval = WBRunResultInternalArg(hIn, NULL, szAppName, argc, argv);
+
+  if(pTemp)
+  {
+#ifdef WIN32
+    CloseHandle(hIn);
+    DeleteFile(pTemp);
 #else // WIN32
     close(hIn);
     unlink(pTemp);

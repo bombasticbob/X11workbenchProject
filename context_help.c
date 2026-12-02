@@ -132,7 +132,8 @@ static char szLineBuf[4096], szDoxyTag[PATH_MAX * 2 + 512], szHelpBrowser[PATH_M
 
   if(pSettings)
   {
-    iDocPath = CHGetConfFileString(pSettings, "paths","documentation",szDocFilePath, sizeof(szDocFilePath) - 2);
+    iDocPath = CHGetConfFileString(pSettings, "paths","documentation", szDocFilePath, sizeof(szDocFilePath) - 2);
+//    WB_DEBUG_PRINT(0, "TEMPORARY - documentation path is \"%s\"\n", szDocFilePath);
 
     if(0 >= CHGetConfFileString(pSettings, "paths", "browser", szHelpBrowser, sizeof(szHelpBrowser)))
     {
