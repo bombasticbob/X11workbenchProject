@@ -95,39 +95,7 @@ extern "C" {
 #endif // __cplusplus
 
 
-#ifndef GLOBAL_PATH /* this can be defined by the config script */
-#warning "GLOBAL_PATH not defined, assuming /usr/local/etc"
-#define GLOBAL_PATH "/usr/local/etc"
-#endif // GLOBAL_PATH
-
-#ifndef GLOBAL_XPATH /* this can be defined by the config script */
-#ifdef __FreeBSD__
-#warning "GLOBAL_XPATH not defined, assuming /usr/local/etc/X11"
-#define GLOBAL_XPATH "/usr/local/etc/X11"
-#else // others whose distros don't consider 'X11' to be in '/usr/local'
-#warning "GLOBAL_XPATH not defined, assuming /etc/X11"
-#define GLOBAL_XPATH "/etc/X11"
-#endif // __FreeBSD__, others
-#endif // GLOBAL_XPATH
-
-
-///////////////////////////////////////////////////////////////////////////
-// LOCAL_PATH definition - this has changed a bit
-//                         the new standard for config files is:
-//
-//                         ~/.config/application/whatever
-//                         ~/.local/share/application/whatever
-//
-//                         the old standard was ~/.application/whatever
-//
-#define LOCAL_PATH  "~/.local/share/"  /* the normal path for application-local files - was '~/' */
-#define CONFIG_PATH  "~/.config/"      /* alternate path for config files */
-//#define LOCAL_PATH  "~/"
-#define LOCAL_CONF_NAME "settings"
-/* local conf name will be ~/.local/share/appname/settings.conf, or if that is not possible, ~/appname.conf */
-
 #define CH_OPEN_TIMEOUT 5000 /* wait up to 5000 milliseconds before timing out */
-
 
 /** \ingroup conf_file
   @{
@@ -335,6 +303,42 @@ int CHGetConfFileInt(void * hFile, const char *szSection, const char *szIdentifi
 **/
 int CHWriteConfFileInt(void * hFile, const char *szSection, const char *szIdentifier, int iData);
 
+/** \ingroup conf_file
+  * \brief Parse CSV line of text into series of zero-byte terminated strings
+  *
+  * \param szString The CSV string to be parsed,
+  * \return WBAlloc()'d pointer to a series of consecutive strings, or NULL on error.
+  *
+  * This function parses an ASCII or UTF-8 string of values separated by commas, returning a buffer
+  * containing consecutive strings.  Empty string returns a WBAlloc()'d pinter to a zero byte.
+  *
+  * Quotes "'" '"' '`'  are handled as needed.  Quotes that are embedded may be doubled as with SQL.
+  * NOTE:  escaped characters with '\' must be processed by the application.  Leading and trailing
+  * white space is always truncated unless it is quoted.
+  *
+  * Caller must WBFree() any non-NULL returned pointer.
+  *
+  * Header File:  conf_help.h
+**/
+char *CHParseCSVText(const char *szString);
+
+/** \ingroup conf_file
+  * \brief Generate CSV line of text from a series of zero-byte terminated strings
+  *
+  * \param szString The string series to be assembled.
+  * \return WBAlloc()'d pointer to a series of consecutive strings, or NULL on error.
+  *
+  * This function parses an ASCII or UTF-8 string of values separated by commas, returning a buffer
+  * containing consecutive strings.  Empty string returns a WBAlloc()'d pinter to a zero byte.
+  *
+  * Quotes "'" '"' are added as needed.  Quotes that are embedded may be doubled as with SQL.
+  * Leading and trailing white space will be preserved using quotes.
+  *
+  * Caller must WBFree() any non-NULL returned pointer.
+  *
+  * Header File:  conf_help.h
+**/
+char *CHBuildCSVText(const char *szString);
 
 
 // XSETTINGS

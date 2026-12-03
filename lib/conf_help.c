@@ -73,6 +73,44 @@
 #include "draw_text.h" // string-related stuff
 
 
+/////////////////////////////////////////////////////////////////////////////////////
+// GLOBAL_PATH definition - First check GLOBAL_XPATH, then GLOBAL_PATH
+//
+//                          Default X11Workbench Tooklkit settings also apply
+//                            from $GLOBAL_PATH/X11workbenchToolkit.conf (first)
+//                            then $GLOBAL_PATH/application.conf         (overrides)
+//
+#ifndef GLOBAL_PATH /* this should have been defined by the config script */
+#warning "GLOBAL_PATH not defined, assuming /usr/local/etc"
+#define GLOBAL_PATH "/usr/local/etc"
+#endif // GLOBAL_PATH
+
+#ifndef GLOBAL_XPATH /* this should have been defined by the config script */
+#ifdef __FreeBSD__
+#warning "GLOBAL_XPATH not defined, assuming /usr/local/etc/X11"
+#define GLOBAL_XPATH "/usr/local/etc/X11"
+#else // others whose distros don't consider 'X11' to be in '/usr/local'
+#warning "GLOBAL_XPATH not defined, assuming /etc/X11"
+#define GLOBAL_XPATH "/etc/X11"
+#endif // __FreeBSD__, others
+#endif // GLOBAL_XPATH
+
+///////////////////////////////////////////////////////////////////////////
+// LOCAL_PATH definition - this has changed a bit
+//                         the new standard for config files is:
+//
+//                         ~/.local/share/application/whatever   (preferred)
+//                         ~/.config/application/whatever        (if first file not found)
+//
+//                         the old standard was ~/.application/whatever [deprecated]
+//
+#define LOCAL_PATH  "~/.local/share/"  /* the normal path for application-local files - was '~/' */
+#define CONFIG_PATH  "~/.config/"      /* alternate (old school)  path for config files */
+#define LOCAL_CONF_NAME "settings"
+/* local conf name will be ~/.local/share/appname/settings.conf, fallback ~/appname.conf */
+
+
+
 // STRUCTURES
 
 typedef struct _CONF_FILE_
@@ -1715,7 +1753,155 @@ int CHWriteConfFileInt(void * hFile, const char *szSection, const char *szIdenti
   return CHWriteConfFileString(hFile, szSection, szIdentifier, p1);
 }
 
+#define CHParseCSVText_ADD_CHAR(B,S,P,C) \
+  { if(((P)-(B))+2 >= (S)){ char *p0 = WBReAlloc(B, (S)+4096); \
+                            if(!p0){ WBFree(B); (B)=NULL; (P)=NULL; } \
+                            else { (P) = p0+((P)-(B)); (B)=p0; (S) += 4096; }} \
+    *((P)++) = (C); }
 
+char *CHParseCSVText(const char *szString)
+{
+int qq, cbData;
+const char *pc2;
+char *pRval, *p2;
+
+
+  if(!szString)
+    return NULL;
+
+  cbData = strlen(szString) + 4;
+
+  pRval = WBAlloc(cbData);
+  if(pRval)
+  {
+    pc2 = szString;
+    p2 = pRval;
+
+    *p2 = 0;
+
+    while(*pc2 && *pc2 <= ' ')
+      pc2++;  // skip leading white space
+
+    while(pRval && *pc2)
+    {
+      while(pRval && *pc2 && *pc2 != ',') // look for comma or end
+      {
+        if(*pc2 == '"' || *pc2 == '\'' || *pc2 == '`')
+        {
+          qq = *(pc2++);
+
+          while(pRval && *pc2)
+          {
+            if(*pc2 == qq)
+            {
+              pc2++;
+
+              if(*pc2 != qq)
+                break; // just ignore the quote, treat rest of string normally
+            }
+
+            CHParseCSVText_ADD_CHAR(pRval, cbData, p2, *pc2);
+            pc2++;
+          }
+        }
+        else if(*pc2 == ' ')
+        {
+          pc2++;
+          continue; // for now just ignore unquoted white space
+        }
+        else
+        {
+          CHParseCSVText_ADD_CHAR(pRval, cbData, p2, *pc2);
+          pc2++;
+        }
+      }
+
+      CHParseCSVText_ADD_CHAR(pRval, cbData, p2, 0); // write zero byte
+
+      if(pRval && *pc2 == ',') // ends in a comma???
+      {
+        pc2++;
+
+        while(*pc2 && *pc2 <= ' ')
+          pc2++;  // skip leading white space
+      }
+    }
+
+    CHParseCSVText_ADD_CHAR(pRval, cbData, p2, 0); // write final zero byte
+  }
+
+  return pRval;
+}
+
+char *CHBuildCSVText(const char *szString)
+{
+int i1, cbData;
+const char *pc1, *pc2, *pc3;
+char *pRval, *p2;
+
+
+  if(!szString)
+    return NULL;
+
+  pc1 = szString;
+  cbData = 4; // a little extra
+
+  while(*pc1)  // how much buffer do I nweed?
+  {
+    i1 = strlen(szString);
+    cbData += i1 + 6; // room for 5 quote marks and terminating 0 byte
+    pc1 += i1 + 1;
+  }
+
+  pRval = WBAlloc(cbData);
+  if(pRval)
+  {
+    pc1 = szString;
+    p2 = pRval;
+
+    *p2 = 0;
+    while(pRval && *pc1)
+    {
+      // see if the string has quotes, white space, or commas in it
+      for(pc2=pc1; *pc2; pc2++)
+      {
+        if(*pc2 == '"' || *pc2 == '\'' || *pc2 == ',' || *pc2 <= ' ')
+          break;
+      }
+
+      if(*pc2) // less than ideal but it works - I found a char that needs quotes.
+        CHParseCSVText_ADD_CHAR(pRval, cbData, p2, '\'');
+
+      // copy chars as-is, doubling quotes, except only ' ' and tabs get converted, always to space
+      for(; *pc1; pc1++)
+      {
+        if(*pc1 <= ' ')
+        {
+          CHParseCSVText_ADD_CHAR(pRval, cbData, p2, ' ');
+        }
+        else if(*pc1 == '\'') // quote
+        {
+          CHParseCSVText_ADD_CHAR(pRval, cbData, p2, '\'');
+          CHParseCSVText_ADD_CHAR(pRval, cbData, p2, '\''); // double the quote
+        }
+        else
+        {
+          CHParseCSVText_ADD_CHAR(pRval, cbData, p2, *pc1);
+        }
+      }
+
+      if(*pc2) // ending quote
+        CHParseCSVText_ADD_CHAR(pRval, cbData, p2, '\'');
+
+      pc1++;
+
+      if(*pc1) // there is MORE
+        CHParseCSVText_ADD_CHAR(pRval, cbData, p2, ',');
+    }
+  }
+
+  return pRval;
+}
 
 
 
