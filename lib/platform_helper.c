@@ -217,17 +217,17 @@ void WBUsage(void)
 
 static timer_t __iTimer = (timer_t)-1;
 
+// millisecond timer gets me the SIGALRM signal.
+
 static void alarm_signal_handler(int iSig)
 {
-static int nTime =0;
+#if 0  // TODO:  make this do something only for X applications - different handler in that case?
+static int nTime = 0;
 
-  // millisecond timer
-
-#if 0
-  nTime++;
-  if((nTime % 100) == 0)
+  nTime = (nTime + 1) % 100;
+  if(!nTime)
   {
-    // temporary
+    // temporary - NOTE that message storm can result.  PEEK FIRST
     XClientMessageEvent evt = {
                                 .type=ClientMessage,
                                 .serial=0,
@@ -892,14 +892,55 @@ int WBCheckDebugLevel(unsigned int dwLevel) // debug_helper.h makes this inline 
 }
 #endif // !defined(__GNUC__) && !defined(_MSVC_VER)
 
+static volatile int bWBDebugPrint_FirstTime = 1;
+
 void WBDebugPrint(const char *fmt, ...)
 {
 va_list va;
+
+  if(bWBDebugPrint_FirstTime)
+  {
+    bWBDebugPrint_FirstTime = 0;
+
+    flockfile(stderr);  // pwn the stderr object in case of threading
+    fflush(stderr);  // ensure buffer empty
+    setbuffer(stderr, NULL, 0x40000);
+    funlockfile(stderr);
+  }
+
+  if(!fmt || !*fmt)
+    return;
 
   va_start(va, fmt);
 
   vfprintf(stderr, fmt, va);
   fflush(stderr); // dump NOW before (possibly) crashing
+
+  // TODO:  log file?
+
+  va_end(va);
+}
+
+void WBDebugPrint0(const char *fmt, ...)
+{
+va_list va;
+
+  if(bWBDebugPrint_FirstTime)
+  {
+    bWBDebugPrint_FirstTime = 0;
+
+    flockfile(stderr);  // pwn the stderr object in case of threading
+    fflush(stderr);  // ensure buffer empty
+    setbuffer(stderr, NULL, 0x40000);
+    funlockfile(stderr);
+  }
+
+  if(!fmt || !*fmt)
+    return;
+
+  va_start(va, fmt);
+
+  vfprintf(stderr, fmt, va);
 
   // TODO:  log file?
 
@@ -912,41 +953,47 @@ int i1, i2;
 unsigned char *pX = (unsigned char *)pData;
 static const int nCols = 16;
 
-  WBDebugPrint("==========================================================================================\n"
-               "%s\n", szTitle);
+
+  WBDebugPrint(NULL);
+  flockfile(stderr);
+
+  WBDebugPrint0("==========================================================================================\n"
+                "%s\n", szTitle);
 
   for(i1=0; i1 < cbData; i1 += nCols, pX += nCols)
   {
-    WBDebugPrint("%06x: ", i1); // assume less than 1Mb for now
+    WBDebugPrint0("%06x: ", i1); // assume less than 1Mb for now
 
     for(i2=0; i2 < nCols && (i1 + i2) < cbData; i2++)
     {
-      WBDebugPrint("%02x ", pX[i2]);
+      WBDebugPrint0("%02x ", pX[i2]);
     }
 
     for(; i2 < nCols; i2++)
     {
-      WBDebugPrint("   ");
+      WBDebugPrint0("   ");
     }
 
-    WBDebugPrint("|");
+    WBDebugPrint0("|");
 
     for(i2=0; i2 < nCols && (i1 + i2) < cbData; i2++)
     {
       if(pX[i2] < ' ' || pX[i2] >= 0x80)
       {
-        WBDebugPrint(" .");
+        WBDebugPrint0(" .");
       }
       else
       {
-        WBDebugPrint(" %c", pX[i2]);
+        WBDebugPrint0(" %c", pX[i2]);
       }
     }
 
-    WBDebugPrint("\n");
+    WBDebugPrint0("\n");
   }
 
-  WBDebugPrint("==========================================================================================\n");
+  WBDebugPrint0("==========================================================================================\n");
+  funlockfile(stderr);
+  fflush(stderr);
 }
 
 #ifndef NO_DEBUG
@@ -1060,6 +1107,9 @@ int i1, bNotYet = 1;
     return;
   }
 
+  WBDebugPrint(NULL);
+  flockfile(stderr);
+
   for(i1=0; i1 < nProfileInfo; i1++)
   {
     if(WB_UNLIKELY(paProfileInfo[i1].nCount == 0))
@@ -1076,28 +1126,31 @@ int i1, bNotYet = 1;
 
     if(WB_UNLIKELY(bNotYet))
     {
-      WBDebugPrint("\n** PROFILE INFO **\n");
+      WBDebugPrint0("\n** PROFILE INFO **\n");
       bNotYet = 0;
     }
 
-    WBDebugPrint("%s : %-8d %s\n    %s  %s\n"
+    WBDebugPrint0("%s : %-8d %s\n    %s  %s\n"
 #ifdef HAS_WB_UINT64_BUILTIN
-                 "    nCount = %lld\n"
-                 "    nTime = %llu microseconds\n"
+                  "    nCount = %lld\n"
+                  "    nTime = %llu microseconds\n"
 #else // HAS_WB_UINT64_BUILTIN
-                 "    nCount = %ld\n"
-                 "    nTime = %lu microseconds\n"
+                  "    nCount = %ld\n"
+                  "    nTime = %lu microseconds\n"
 #endif // HAS_WB_UINT64_BUILTIN
-                 "    Average microseconds per count:  %0.1f\n\n",
-                 paProfileInfo[i1].szFile,
-                 (int)paProfileInfo[i1].nLine,
-                 paProfileInfo[i1].szFunction,
-                 paProfileInfo[i1].szName,
-                 paProfileInfo[i1].szDesc,
-                 paProfileInfo[i1].nCount,
-                 paProfileInfo[i1].nTime,
-                 (double)paProfileInfo[i1].nTime / (double)paProfileInfo[i1].nCount);
+                  "    Average microseconds per count:  %0.1f\n\n",
+                  paProfileInfo[i1].szFile,
+                  (int)paProfileInfo[i1].nLine,
+                  paProfileInfo[i1].szFunction,
+                  paProfileInfo[i1].szName,
+                  paProfileInfo[i1].szDesc,
+                  paProfileInfo[i1].nCount,
+                  paProfileInfo[i1].nTime,
+                  (double)paProfileInfo[i1].nTime / (double)paProfileInfo[i1].nCount);
   }
+
+  funlockfile(stderr);
+  fflush(stderr);
 
   WBFree(paProfileInfo);
   paProfileInfo = NULL; // by convention
@@ -1119,10 +1172,14 @@ int i1, bNotYet = 1;
 //                                                                          //
 //////////////////////////////////////////////////////////////////////////////
 
+
+// check to see if I have to calc time_t from system date/time information
+#if defined(WIN32) || __SIZEOF_LONG__ <= 4
 #define FOUR_HUNDRED_YEARS (400 * 365 + 24 * 4 + 1)
 static int  total_days[13]={0,31,59,90,120,151,181,212,243,273,304,334,365};
 static int  total_leap[13]={0,31,60,91,121,152,182,213,244,274,305,335,366};
 static WB_TIME epoch_time = 25568; // 1900-based date offset from epoch
+#endif // defined(WIN32)
 
 WB_TIME WBGetSystemTime(void)
 {
@@ -1557,7 +1614,6 @@ struct __malloc_header__ *pMH;
 void WBFree(void *pBuf)
 {
 struct __malloc_header__ *pMH;
-unsigned int nOldSize;
 
   if(pBuf)
   {
@@ -1568,11 +1624,13 @@ unsigned int nOldSize;
 
     if(pMH->iTag == WB_ALLOC_TAG)
     {
-      nOldSize = pMH->cbSize;
-
       if(pMH->pPrev == PMALLOC_FLAG &&
          pMH->pNext == PMALLOC_FLAG)
       {
+#ifndef NO_DEBUG // need this for warning avoidance
+        unsigned int nOldSize = pMH->cbSize;
+#endif // NO_DEBUG
+
         // assign header values that invalidate re-freeing the same memory
 
         pMH->iTag = 0; // make sure it's no longer valid (so I don't try to re-free)
@@ -1581,7 +1639,8 @@ unsigned int nOldSize;
         pMH->cbSize = 0;
 
         WB_DEBUG_PRINT(DebugLevel_Medium | DebugSubSystem_Memory,
-                       "INFO:  %s.%d - freeing %d bytes of memory at %p\n", __FUNCTION__, __LINE__, nOldSize, pBuf);
+                       "INFO:  %s.%d - freeing %d bytes of memory at %p\n",
+                       __FUNCTION__, __LINE__, nOldSize, pBuf);
         free(pMH);
       }
       else

@@ -4329,9 +4329,9 @@ static char szRval[256];
 
 
 
-/////////////////////
-// DEBUG FUNCTIONS
-/////////////////////
+//////////////////////////////////////////////
+// CONFIG FILE and SETTINGS DEBUG FUNCTIONS //
+//////////////////////////////////////////////
 
 #ifndef NO_DEBUG
 
@@ -4352,15 +4352,17 @@ CONF_FILE *pC = (CONF_FILE *)pConfig;
   pV = pS + cbS; // one allocation for both buffers
   pD = pV + cbV;
 
+  WBDebugPrint(NULL);
   flockfile(stderr);
+
   if(0 < CHGetConfFileString(pConfig, NULL, NULL, pS, cbS))
   {
-    WBDebugPrint("CONFIG FILE DUMP\n%s\n", (const char *)(pC->pBuf ? pC->pBuf : ""));
+    WBDebugPrint0("CONFIG FILE DUMP\n%s\n", (const char *)(pC->pBuf ? pC->pBuf : "{null}"));
 
     pS2 = pS;
     while(*pS2)
     {
-      WBDebugPrint("Section:  [%s]\n", pS2);
+      WBDebugPrint0("Section:  [%s]\n", pS2);
 
       if(0 < CHGetConfFileString(pConfig, pS2, NULL, pV, cbV))
       {
@@ -4369,11 +4371,11 @@ CONF_FILE *pC = (CONF_FILE *)pConfig;
         {
           if(0 <= CHGetConfFileString(pConfig, pS2, pV2, pD, cbD))
           {
-            WBDebugPrint("    %16s =%s\n", pV2, pD);
+            WBDebugPrint0("  %-16s = %s\n", pV2, pD);
           }
           else
           {
-            WBDebugPrint("    %16s ???\n", pV2);
+            WBDebugPrint0("  %-16s ???\n", pV2);
           }
 
           pV2 += strlen(pV2) + 1;
@@ -4383,11 +4385,11 @@ CONF_FILE *pC = (CONF_FILE *)pConfig;
       pS2 += strlen(pS2) + 1;
     }
 
-    WBDebugPrint("\n\n");
+    WBDebugPrint0("\n\n");
   }
   else
   {
-    WBDebugPrint("ERROR - can not dump config file contents\n\n");
+    WBDebugPrint0("ERROR - can not dump config file contents\n\n");
   }
 
   funlockfile(stderr);
@@ -4406,26 +4408,29 @@ int i1, nSettings;
     return;
   }
 
-  WBDebugPrint("========================================================================\n");
-  WBDebugPrint("CHXSettings dump - DISP: %p  # %d  SER: %u (%08xH)\n",
-                pXSettings->pDisplay, pXSettings->nSettings, pXSettings->uiSerial, pXSettings->uiSerial);
+  WBDebugPrint(NULL);
+  flockfile(stderr);
+
+  WBDebugPrint0("========================================================================\n");
+  WBDebugPrint0("CHXSettings dump - DISP: %p  # %d  SER: %u (%08xH)\n",
+                 pXSettings->pDisplay, pXSettings->nSettings, pXSettings->uiSerial, pXSettings->uiSerial);
 
   nSettings = pXSettings->nSettings;
 
   for(i1=0; i1 < nSettings; i1++)
   {
-    WBDebugPrint("%3d %-32.32s ", i1, pXSettings->aData[i1].szName);
+    WBDebugPrint0("%3d %-32.32s ", i1, pXSettings->aData[i1].szName);
 
     switch(pXSettings->aData[i1].iType)
     {
       case XSettingsTypeInteger:
-        WBDebugPrint("  integer %d (%08xH)\n",
+        WBDebugPrint0("  integer %d (%08xH)\n",
                       pXSettings->aData[i1].uData.iData,
                       pXSettings->aData[i1].uData.iData);
         break;
 
       case XSettingsTypeColor:
-        WBDebugPrint("  color R:%d B:%d G:%d A:%d\n",
+        WBDebugPrint0("  color R:%d B:%d G:%d A:%d\n",
                       pXSettings->aData[i1].uData.clrData.sRed,
                       pXSettings->aData[i1].uData.clrData.sBlue,
                       pXSettings->aData[i1].uData.clrData.sGreen,
@@ -4435,20 +4440,22 @@ int i1, nSettings;
       case XSettingsTypeString:
 //        if(pXSettings->aData[i1].iLen > 32)
 //        {
-//          WBDebugPrint("  \"%-.32s ...\n",
+//          WBDebugPrint0("  \"%-.32s ...\n",
 //                        pXSettings->aData[i1].uData.szData);
 //        }
 //        else
         {
-          WBDebugPrint("  \"%s\"\n",
+          WBDebugPrint0("  \"%s\"\n",
                         pXSettings->aData[i1].uData.szData);
         }
         break;
     }
   }
 
-  WBDebugPrint("========================================================================\n");
+  WBDebugPrint0("========================================================================\n");
 
+  funlockfile(stderr);
+  fflush(stderr);
 }
 
 #endif // !NO_DEBUG

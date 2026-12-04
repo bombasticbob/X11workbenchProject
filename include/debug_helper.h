@@ -204,23 +204,49 @@ WB_UINT64 WBGetDebugLevel(void);
 /** \ingroup debug
   * \brief conditional debug message output
   *
-  * \param pFmt A pointer to a 'printf' compatible format string
+  * \param fmt A pointer to a 'printf' compatible format string.  May be NULL or empty string (see note)
   *
-  * Additional parameters are those required by the format string
+  * Additional parameters are those required by the format string, as with printf()
   *
-  * Sends output to the 'debug device' which is (by default) stderr using
-  * a function call convention similar to 'printf'.
+  * Sends output to the 'debug device' which is (by default) stderr, using
+  * a function call convention similar to 'printf'.  It automatically invokes fflush()
+  * to ensure that a crash immediately after the debug output is sent to stderr will
+  * not prevent the output from being seen on a debug terminal.  If you do not want
+  * to flush the buffer on every call to this function, use WBDebugPrint0() .
   *
   * This function is enabled even for a non-debug build.  To have conditional
   * debug output ONLY for a debug build (or given debug level), use the
   * various 'WB_DEBUG_PRINT()' (and related) macros.
   *
+  * NOTE:  The first time this function is called it sets up a large buffer for stderr
+  *        and invokes flockfile() and funlockfile() to ensure thread synchronization.
+  *        Calling WBDebugPrint with a single NULL argument ensures that use of these
+  *        locking functions to prevent threads intermixing their debug output can be
+  *        done safely, and would only need to happen once.
+  *
   * Header File:  debug_helper.h
 **/
 #ifdef __GNUC__
-void WBDebugPrint(const char *pFmt, ...) __attribute__ ((format(printf, 1, 2)));
+void WBDebugPrint(const char *fmt, ...) __attribute__ ((format(printf, 1, 2)));
 #else // __GNUC__
-void WBDebugPrint(const char *pFmt, ...);
+void WBDebugPrint(const char *fmt, ...);
+#endif // __GNUC__
+
+/** \ingroup debug
+  * \brief conditional debug message output
+  *
+  * \param fmt A pointer to a 'printf' compatible format string.  May be NULL or empty string (see note)
+  *
+  * This function is identical to WBDebugPrint() but does not call fflush() before returning.
+  * It is useful for creating many lines of debug output within a block of code that uses flockfile()
+  * and funlockfile() for thread synchronization.
+  *
+  * Header File:  debug_helper.h
+**/
+#ifdef __GNUC__
+void WBDebugPrint0(const char *fmt, ...) __attribute__ ((format(printf, 1, 2)));
+#else // __GNUC__
+void WBDebugPrint0(const char *fmt, ...);
 #endif // __GNUC__
 
 /** \ingroup debug
@@ -342,8 +368,10 @@ int WBCheckDebugLevel(WB_UINT64 dwLevel);
 
 // NOTE:  The debug code will be included when NO_DEBUG is *NOT* defined
 
-#ifdef NO_DEBUG /* assign this to disable debugging - most likely a -D in Makefile */
+/* define NO_DEBUG to disable debugging - most likely a -D in Makefile */
+#if defined(NO_DEBUG) && !defined(__DOXYGEN__)
 #define WB_DEBUG_PRINT(...)
+#define WB_DEBUG_PRINT0(...)
 #define WB_TEMPORARY_PRINT(...)
 #define WB_DEBUG_DUMP(L,X,Y,Z)
 #define WB_IF_DEBUG_LEVEL(L) if(0) /* TODO:  turn off the warning? */
@@ -373,6 +401,26 @@ int WBCheckDebugLevel(WB_UINT64 dwLevel);
 **/
 #define WB_DEBUG_PRINT(L, ...) \
     WB_IF_DEBUG_LEVEL(L) { WBDebugPrint(__VA_ARGS__); }
+
+/** \ingroup debug
+  * \brief Preferred method of implementing conditional debug output without flushing
+  *
+  * \param L Debug level (bitmask of \ref DebugLevel enumeration)
+  *
+  * The remaining parameters are passed as-is to \ref WBDebugPrint()
+  *
+  * This macro conditionally generates debug output via WBDebugPrint0().
+  * Bits that are set in the debug level enable you to determine which debug messages
+  * you see and which ones remain 'hidden'.  This macro easily allows you to implement
+  * filtered debug output.  The first paramater, 'L', is the debug level (0 to 7)
+  * along with (optional) bits indicating which subsystems are applicable to this message.
+  * Specifying NO subsystem bits assumes ALL subsystems.\n
+  * The remaining parameters, format string (and a variable number of parameters), are
+  * passed along to the WBDebugPrint function.\n
+  * \sa \ref DebugLevel
+**/
+#define WB_DEBUG_PRINT0(L, ...) \
+    WB_IF_DEBUG_LEVEL(L) { WBDebugPrint0(__VA_ARGS__); }
 
 /** \ingroup debug
   * \brief Preferred method of implementing conditional debug 'dump' output
