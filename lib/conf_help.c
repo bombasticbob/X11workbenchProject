@@ -692,7 +692,7 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
 {
   CONF_FILE *pRval;
   char *p1, *p2, *p3, *p4, /* *p5, */ *p6;
-//  int i1;
+  int i1;
   struct stat st;
 //  file_help_buf_t *pFHB = NULL;
 
@@ -705,14 +705,17 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
 
   // create struct
 
-  pRval = (CONF_FILE *)WBAlloc(sizeof(*pRval) + strlen(szAppName) * 4 + sizeof(szGlobalPath)
-                               + sizeof(szGlobalXPath) + sizeof(szLocalPath) + 16 + PATH_MAX * 2);
+  i1 = sizeof(*pRval) + strlen(szAppName) * 4 + sizeof(szGlobalPath)
+     + sizeof(szGlobalXPath) + sizeof(szLocalPath) + 16 + PATH_MAX * 2;
+  pRval = (CONF_FILE *)WBAlloc(i1);
+
   if(!pRval)
   {
+//    WB_ERROR_PRINT("TEMPORARY - %s.%d returns NULL\n", __FUNCTION__, __LINE__);
     return NULL;
   }
 
-  bzero(pRval, sizeof(*pRval));  // make sure it's zero'd out
+  bzero(pRval, i1);  // make sure it's zero'd out
 
   // construct file names
 
@@ -794,6 +797,9 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
     {
       pRval->iGlobal = open(p1,O_RDONLY);
     }
+//    WB_ERROR_PRINT("TEMPORARY - %s.%d attempt open \"%s\" %d\n",
+//                   __FUNCTION__, __LINE__,
+//                   p1, pRval->iGlobal);
   }
 
   if(pRval->iGlobal != -1)
@@ -818,6 +824,9 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
     {
       pRval->iOffsGlobal = (int)(p2 - (char *)pRval);
     }
+//    WB_ERROR_PRINT("TEMPORARY - %s.%d attempt open \"%s\" %d\n",
+//                   __FUNCTION__, __LINE__,
+//                   p2, pRval->iGlobal);
   }
 
   if(!(iFlags & CH_FLAGS_GLOBAL)) // not "global only"
@@ -835,6 +844,9 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
 
     if(pRval->iLocal != -1)
     {
+//      WB_ERROR_PRINT("TEMPORARY - %s.%d opened \"%s\"\n",
+//                     __FUNCTION__, __LINE__, p3);
+//
       pRval->iOffsLocal = (int)(p3 - (char *)pRval);
     }
     else // try the OTHER local
@@ -852,6 +864,9 @@ void * CHOpenConfFile(const char *szAppName, int iFlags)
 
       if(pRval->iLocal != -1)
       {
+//        WB_ERROR_PRINT("TEMPORARY - %s.%d opened \"%s\"\n",
+//                       __FUNCTION__, __LINE__, p4);
+//
         pRval->iOffsLocal = (int)(p4 - (char *)pRval);
       }
     }
@@ -1235,6 +1250,7 @@ static int __enum_conf_file_sections__(void *hFile, char *szData, int cbData)
   if(!pTemp || !pTemp->pfhbL || !pTemp->pfhbL->ppLineBuf)
   {
     // TODO:  check globals also
+//    WB_ERROR_PRINT("TEMPORARY - %s.%d returns -1\n", __FUNCTION__, __LINE__);
     return -1;
   }
 
@@ -1318,8 +1334,6 @@ int CHGetConfFileString(void * hFile, const char *szSection,
     return __enum_conf_file_sections__(hFile, szData, cbData);
   }
 
-  iIdentifierLen = strlen(szIdentifier);
-
   __find_section__(hFile, szSection, &pSection, &pEndSection);
   if(!pSection)
   {
@@ -1327,7 +1341,7 @@ int CHGetConfFileString(void * hFile, const char *szSection,
     return -1;
   }
 
-  // search for 'szIdentifier string' followed by '='
+  // locate the section
 
   if(pTemp->pfhbL &&
      pTemp->pfhbL->ppLineBuf &&
@@ -1352,62 +1366,145 @@ int CHGetConfFileString(void * hFile, const char *szSection,
     return -1;
   }
 
-
   for(i1=0; i1 < pFHB->lLineCount && pFHB->ppLineBuf[i1] < pSection; i1++)
     ;
 
-  for(; i1 < pFHB->lLineCount && pFHB->ppLineBuf[i1] < pEndSection; i1++)
+  // now pointed at the correct section
+
+  // enumerate the identifiers within the section if szIdentifier is NULL/empty
+  if(!szIdentifier || *szIdentifier == 0)
   {
-    p1 = pFHB->ppLineBuf[i1];
-    p2 = pFHB->ppLineBuf[i1 + 1];
+    int iRval = 0;
+//    WB_ERROR_PRINT("TEMPORARY: %s - enumerating for section \"%s\"\n", __FUNCTION__, szSection);
 
-    if(!p2)
+    for(; i1 < pFHB->lLineCount && pFHB->ppLineBuf[i1] < pEndSection; i1++)
     {
-      p2 = pFHB->cData + pFHB->lBufferCount;
-    }
+      p1 = pFHB->ppLineBuf[i1];
+      p2 = pFHB->ppLineBuf[i1 + 1];
 
-    while(p1 < p2 && *p1 <= ' ')
-    {
-      p1++;
-    }
-
-    if(*p1 == ';') // comment
-    {
-      continue;
-    }
-
-    if(p2 - p1 > iIdentifierLen &&
-       !strncasecmp(szIdentifier, p1, iIdentifierLen) &&
-       p1[iIdentifierLen] == '=')
-    {
-      // FOUND!  eliminate trailing newline but keep other white space (for now)
-      p1 += iIdentifierLen + 1;
-      if(p2 > p1 && *(p2 - 1) == '\n')
+      if(!p2)
       {
-        if(p2 > (p1 + 1) && *(p2 - 1) == '\n' && *(p2 - 2) == '\r')
-        {
+        p2 = pFHB->cData + pFHB->lBufferCount;
+      }
+
+      while(p1 < p2 && *p1 <= ' ')
+      {
+        p1++;
+      }
+
+      if(*p1 == '=') // end of identifier found prematurely - blank?
+        break;
+
+      if(*p1 == ';') // comment (this stays as a marker)
+        continue;
+
+      // scan for the '=' and rtrim to get identifier
+      for(iIdentifierLen = 0; (p1 + iIdentifierLen) < p2
+                              && p1[iIdentifierLen] != '='
+                              && p1[iIdentifierLen] != ';';
+          iIdentifierLen++)
+        ; // just do it
+
+//      if((p1 + iIdentifierLen) < p2)
+//        WB_ERROR_PRINT("TEMPORARY: %s - possible identifier \"%.*s\"\n", __FUNCTION__, (int)iIdentifierLen, p1);
+
+      if(iIdentifierLen && (p1 + iIdentifierLen) < p2 && p1[iIdentifierLen] == '=')
+      {
+        p2 = p1 + iIdentifierLen;
+
+//        WB_ERROR_PRINT("TEMPORARY: %s - idenmtifier \"%.*s\"\n", __FUNCTION__, (int)(p2-p1), p1);
+
+        while(p2 > p1 && *(p2 -1) <= ' ')  // rtrim the identifier
           p2--;
+
+//        WB_ERROR_PRINT("TEMPORARY: %s - identifier \"%.*s\"\n", __FUNCTION__, (int)(p2-p1), p1);
+
+        // found a identifier - report it
+        i2 = cbData - 2;
+        if(i2 > (p2 - p1))
+        {
+          i2 = p2 - p1;
         }
 
-        p2--;
+        if(i2 >= 0)
+        {
+//          WB_ERROR_PRINT("TEMPORARY: %s - identifier \"%.*s\"\n", __FUNCTION__, (int)i2, p1);
+
+          memcpy(szData, p1, i2);
+          szData[i2] = 0; // make sure
+          szData[i2 + 1] = 0;  // ending zero byte
+
+          szData += i2 + 1;
+          cbData -= i2 + 1;
+          iRval += i2 + 1;
+        }
       }
-      // copy string into destination buffer and return the length of the actual data
-      i2 = cbData;
-      if(i2 > (p2 - p1))
+    }
+
+    szData[0] = 0;
+    return iRval + 1; // number of bytes written
+  }
+  else
+  {
+    // get the correct string and return it
+
+    iIdentifierLen = strlen(szIdentifier);
+
+    // search for 'szIdentifier string' followed by '='
+
+    for(; i1 < pFHB->lLineCount && pFHB->ppLineBuf[i1] < pEndSection; i1++)
+    {
+      p1 = pFHB->ppLineBuf[i1];
+      p2 = pFHB->ppLineBuf[i1 + 1];
+
+      if(!p2)
       {
-        i2 = p2 - p1;
-      }
-      if(i2 > 0)
-      {
-        memcpy(szData, p1, i2);
+        p2 = pFHB->cData + pFHB->lBufferCount;
       }
 
-      if(i2 < cbData)
+      while(p1 < p2 && *p1 <= ' ')
       {
-        szData[i2] = 0;  // as a matter of course
+        p1++;
       }
 
-      return p2 - p1;
+      if(*p1 == ';') // comment
+      {
+        continue;
+      }
+
+      if(p2 - p1 > iIdentifierLen &&
+         !strncasecmp(szIdentifier, p1, iIdentifierLen) &&
+         p1[iIdentifierLen] == '=')
+      {
+        // FOUND!  eliminate trailing newline but keep other white space (for now)
+        p1 += iIdentifierLen + 1;
+        if(p2 > p1 && *(p2 - 1) == '\n')
+        {
+          if(p2 > (p1 + 1) && *(p2 - 1) == '\n' && *(p2 - 2) == '\r')
+          {
+            p2--;
+          }
+
+          p2--;
+        }
+        // copy string into destination buffer and return the length of the actual data
+        i2 = cbData;
+        if(i2 > (p2 - p1))
+        {
+          i2 = p2 - p1;
+        }
+        if(i2 > 0)
+        {
+          memcpy(szData, p1, i2);
+        }
+
+        if(i2 < cbData)
+        {
+          szData[i2] = 0;  // as a matter of course
+        }
+
+        return p2 - p1;
+      }
     }
   }
 
@@ -4237,6 +4334,68 @@ static char szRval[256];
 /////////////////////
 
 #ifndef NO_DEBUG
+
+void CHDumpConfigFile(void *pConfig)
+{
+char *pS, *pV, *pS2, *pV2, *pD;
+int i1, cbS, cbV, cbD;
+CONF_FILE *pC = (CONF_FILE *)pConfig;
+
+
+  cbS = cbV = 0x100000;  // for now, 1MB each
+  cbD = 0x10000; // 64k
+
+  pS = WBAlloc(cbS + cbD);
+  if(!pS)
+    return;
+
+  pV = pS + cbS; // one allocation for both buffers
+  pD = pV + cbV;
+
+  flockfile(stderr);
+  if(0 < CHGetConfFileString(pConfig, NULL, NULL, pS, cbS))
+  {
+    WBDebugPrint("CONFIG FILE DUMP\n%s\n", (const char *)(pC->pBuf ? pC->pBuf : ""));
+
+    pS2 = pS;
+    while(*pS2)
+    {
+      WBDebugPrint("Section:  [%s]\n", pS2);
+
+      if(0 < CHGetConfFileString(pConfig, pS2, NULL, pV, cbV))
+      {
+        pV2 = pV;
+        while(*pV2)
+        {
+          if(0 <= CHGetConfFileString(pConfig, pS2, pV2, pD, cbD))
+          {
+            WBDebugPrint("    %16s =%s\n", pV2, pD);
+          }
+          else
+          {
+            WBDebugPrint("    %16s ???\n", pV2);
+          }
+
+          pV2 += strlen(pV2) + 1;
+        }
+      }
+
+      pS2 += strlen(pS2) + 1;
+    }
+
+    WBDebugPrint("\n\n");
+  }
+  else
+  {
+    WBDebugPrint("ERROR - can not dump config file contents\n\n");
+  }
+
+  funlockfile(stderr);
+  fflush(stderr);
+
+  WBFree(pS);
+}
+
 void CHDumpConfig()
 {
 int i1, nSettings;

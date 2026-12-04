@@ -245,7 +245,12 @@ void CHDestroyConfFile(void * hFile);
   *
   * Use this function to obtain a configuration parameter 'szIdentifier' from section 'szSection', and save
   * the data into 'szData', which is 'cbData' bytes in length.  The function will return the total length
-  * of the resulting string.  The function returns -1 on error, or if the data value is not located.
+  * of the resulting string.  The function returns -1 on error, or if the data value is not located.\n
+  * \n
+  * If szSection is NULL, this function returns an enumerated list of sections.
+  * If szIdentifier is NULL, this function returns an enumerated list of identifiers for a given section.
+  ; In both cases, the enumerated list is a series of 0-byte terminated strings in which
+  * the final string starts with a 0 byte.
   *
   * Header File:  conf_help.h
 **/
@@ -1044,6 +1049,17 @@ char *CHGetDesktopFileInfo(const char *szDesktopFile, const char *szInfo);
 
 // debug
 #ifndef NO_DEBUG
+
+/** \ingroup conf_file
+  * \brief dump config file contents using debug output functions
+  *
+  * \param pConfig A pointer to an open config dfile from CHOpenConfFile()
+  *
+  * Debug function to dump config file contents using the debug output functions
+  *
+  * Header File:  conf_help.h
+**/
+void CHDumpConfigFile(void *pConfig);
 
 /** \ingroup desktop_settings
   * \brief dump config information using debug output functions
