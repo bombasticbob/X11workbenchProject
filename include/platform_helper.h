@@ -1741,7 +1741,9 @@ char * WBTempFile0(const char *szExt);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  Simply using WBGetProcessState()
+  *        to check status should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1765,6 +1767,7 @@ int WBGetProcessState(WB_PROCESS_ID idProcess, WB_INT32 *pExitCode);
   * Header File:  platform_helper.h
   *
   * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *        Using WBGetProcessState() to check status should be sufficient.
   *
   * See Also:  WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1788,6 +1791,7 @@ WB_PROCESS_ID WBRunAsync(const char *szAppName, ...);
   * Header File:  platform_helper.h
   *
   * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *        Using WBGetProcessState() to check status should be sufficient.
   *
   * See Also:  WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1811,7 +1815,9 @@ WB_PROCESS_ID WBRunAsyncArg(const char *szAppName, int argc, char *argv[]);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1835,7 +1841,9 @@ char * WBRunResult(const char *szAppName, ...);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1858,7 +1866,9 @@ char * WBRunResultArg(const char *szAppName, int argc, char *argv[]);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1881,7 +1891,9 @@ char * WBRunResult2(const char *szAppName, ...);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1906,7 +1918,9 @@ char * WBRunResultArg2(const char *szAppName, int argc, char *argv[]);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1929,7 +1943,9 @@ char * WBRunResult3(const void * pStdin, int cbStdin, const char *szAppName, ...
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1961,7 +1977,9 @@ char * WBRunResultArg3(const void * pStdin, int cbStdin, const char *szAppName, 
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -1992,7 +2010,9 @@ char * WBRunResultWithInput(const char *szStdInBuf, const char *szAppName, ...);
   *
   * Header File:  platform_helper.h
   *
-  * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  * NOTE:  To avoid zombies, POSIX applications might assign SIGCHLD to 'SIG_IGN'. Doing so
+  *        may interfere with the use of this function.  This function calls WBGetProcessState()
+  *        to check status, ehich should be sufficient to prevent zombies.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -2026,6 +2046,7 @@ char * WBRunResultWithInputArg(const char *szStdInBuf, const char *szAppName, in
   * Header File:  platform_helper.h
   *
   * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *        Using WBGetProcessState() to check status should be sufficient.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipeArg(), WBRunAsyncPipeV()
 **/
@@ -2061,6 +2082,7 @@ WB_PROCESS_ID WBRunAsyncPipe(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_F
   * Header File:  platform_helper.h
   *
   * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *        Using WBGetProcessState() to check status should be sufficient.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeV()
 **/
@@ -2098,6 +2120,7 @@ WB_PROCESS_ID WBRunAsyncPipeArg(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, W
   * Header File:  platform_helper.h
   *
   * NOTE:  To avoid zombies, POSIX must assign SIGCHLD to 'SIG_IGN' or process the signals correctly
+  *        Using WBGetProcessState() to check status should be sufficient.
   *
   * See Also:  WBRunAsync(), WBRunAsyncPipe(), WBRunAsyncPipeArg()
 **/
