@@ -1265,6 +1265,29 @@ WB_UINT32 WBGetTimeIndex(void)
 #endif // defined(HAS_WB_UINT64_BUILTIN) || defined(__DOXYGEN__)
 {
 #ifdef WIN32
+#if 1
+
+static LARGE_INTEGER freq = { 0 };
+    LARGE_INTEGER counter;
+
+    if(freq.QuadPart == 0)
+    {
+        if (!QueryPerformanceFrequency(&freq) || freq.QuadPart == 0)
+        {
+            return 0;
+        }
+    }
+
+    if(!QueryPerformanceCounter(&counter))
+    {
+        return 0;
+    }
+
+    /* Convert to microseconds */
+    return (WB_UINT64)((counter.QuadPart * 1000000ULL) / freq.QuadPart);
+
+#else // !1 - old code, temporarily left for reference
+
 SYSTEMTIME st;
 int64_t l1;
 int n_years;
@@ -1318,34 +1341,59 @@ long adjustment;
    l1 += st.wMilliseconds * 1000L;
 
    return (WB_UINT64)l1;
+
+#endif // 1
 #elif __SIZEOF_LONG__ <= 4 // !WIN32, 32-bit time_t, no support for 64-bit inmteger
 #if defined(HAS_WB_UINT64_BUILTIN) || defined(__DOXYGEN__)
 //
 // TODO - rewrite this to avoid Y2K38, by getting year, month, day etc. and converting like for WIN32
-struct timeval tv;
 
-  gettimeofday(&tv, NULL); // for now, just use this.
+//struct timeval tv;
+//
+//  gettimeofday(&tv, NULL); // for now, just use this.
+//
+//  return (WB_UINT64)tv.tv_sec * (WB_UINT64)1000000
+//         + (WB_UINT64)tv.tv_usec;
 
-  return (WB_UINT64)tv.tv_sec * (WB_UINT64)1000000
-         + (WB_UINT64)tv.tv_usec;
+struct timespec ts;
+
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (WB_UINT64)ts.tv_sec * (WB_UINT64)1000000
+         + ((WB_UINT64)ts.tv_nsec) / 1000;
+
 #else /// HAS_WB_UINT64_BUILTIN
-struct timeval tv;
+//struct timeval tv;
+//
+//  double d1;
+//  gettimeofday(&tv, NULL);
+//
+//  d1 = tv.tv_sec * 1000000.0;
+//  d1 += tv.tv_usec;
 
-  double d1;
-  gettimeofday(&tv, NULL);
+struct timespec ts;
 
-  d1 = tv.tv_sec * 1000000.0;
-  d1 += tv.tv_usec;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+
+  d1 = ts.tv_sec * 1000000.0;
+  d1 += ts.tv_nsec;
 
   return (WB_UINT32)floor(fmod(d1, (double)0xffffffff));
+
 #endif // HAS_WB_UINT64_BUILTIN
 #else // 64-bit time_t, !WIN32
-struct timeval tv;
 
-  gettimeofday(&tv, NULL);
+//struct timeval tv;
+//
+//  gettimeofday(&tv, NULL);
+//  return (WB_UINT64)tv.tv_sec * (WB_UINT64)1000000
+//         + (WB_UINT64)tv.tv_usec;
 
-  return (WB_UINT64)tv.tv_sec * (WB_UINT64)1000000
-         + (WB_UINT64)tv.tv_usec;
+struct timespec ts;
+
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (WB_UINT64)ts.tv_sec * (WB_UINT64)1000000
+         + ((WB_UINT64)ts.tv_nsec) / 1000;
+
 #endif // WIN32
 }
 

@@ -485,6 +485,10 @@
   * \ref process \n
   * \n
   *
+  * \par For information on shared (dynamic) libraries
+  * \ref shared_lib \n
+  * \n
+  *
   * \par For information on threads and synchronization
   * \ref threads \n
   * \n
@@ -892,6 +896,59 @@
   *
 **/
 
+/** \page process_control Process Control Functions (General)
+  * \details
+  *
+  * \par \b GENERRAL \b INFORMATION
+  *
+  * These functions allow you to easily execute external applications, either
+  * asynchronously or synchronously, control them, and pass data (via pipes or
+  * data files) to and from them via the 3 standard handles (stdin, stdout, stderr).
+  *
+  * Running an application is analagous to the command shell in BSD and Linux.
+  * Since Win32 has poor support for such levels of process control, much care
+  * has been taken in the design, for it to work well with Win32 at the API level.
+  *
+  * Parameters are passed to these applications in a manner conistent with
+  * 'main()' in C, or as a variable argument list. Some functions will return
+  * anything sent to stdout in a buffer, and there are also 'vararg' versions
+  * for convenience (i.e. like nesting from your own versions of the APIs).
+  *
+  * A tutorial is also available:  \ref process_tutorial
+  *
+  * \sa \ref process, \ref threads, \ref shared_lib
+**/
+
+/** \page process_tutorial Process Control Functions (Tutorial)
+  * \details
+  *
+  * \par \b TUTORIAL
+  *
+  * [reserved]
+  *
+  * \sa \ref process_control, \ref threads, \ref shared_lib
+**/
+
+/** \page shared_lib_tutorial Shared (Dynamic) Libraries (tutorial)
+  * \details
+  *
+  * \par \b TUTORIAL
+  *
+  * [reserved]
+  *
+  * \sa \ref process_control, \ref shared_lib
+**/
+
+/** \page thread_tutorial Threads and Synchronization (tutorial)
+  * \details
+  *
+  * \par \b TUTORIAL
+  *
+  * [reserved]
+  *
+  * \sa \ref process_control, \ref threads
+**/
+
 //-------------------------------------------------------------------------------------------------
 // doxygen top-level group (module) definitions go here to preserve correct order.  no exceptions!
 //-------------------------------------------------------------------------------------------------
@@ -1067,12 +1124,24 @@
   *
   * This group consists of a set of functions that allow you to synchronously or asynchronously
   * run processes, optionally re-directing input and output to or from a file or memory buffer.
+  *
+  * \sa \ref process_control, \ref threads, \ref shared_lib \n
+**/
+
+/** \defgroup shared_lib Shared (Dynamic) Libraries
+  *
+  * These functions allow you to dynamically load and invoke functions (or access data)
+  * in a shared (dynamic) library, similar to 'LoadLibrary()' for DLLs in Win32.
+  *
+  * \sa \ref process, \ref shared_lib_tutorial \n
 **/
 
 /** \defgroup threads Threads and Synchronization
   *
   * These functions and data types help to abstract the various thread and synchronization
   * functions that are necessary to properly implement threads.
+  *
+  * \sa \ref process, \ref thread_tutorial \n
 **/
 
 /** \defgroup frame Frame Window API

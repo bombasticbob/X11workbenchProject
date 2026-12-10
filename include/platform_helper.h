@@ -724,13 +724,17 @@ time_t WBGetSystemTime(void);
   *
   * The 'time index' is the master timer that determines when a timer event will be generated.
   * By design it uses a 64-bit integer that never 'wraps around' to zero.  It is generally
-  * derived from the 'gettimeofday' API call for operating systems such as BSD and Linux that
-  * support the POSIX standard.
+  * derived from the 'clock_gettime()' API call for operating systems (such as BSD and Linux)
+  * that support the POSIX standard, and intended to remain reasonably accurate even with time
+  * skew applied, and occasional NTP system clock updates.  This should be suitable for
+  * multimedia timing.
   *
-  * The return value from this function is derived from the 'gettimeofday' call on POSIX systems.
+  * The return value from this function is derived from the 'CLOCK_MONOTONIC' clock via
+  * the clock_gettime() call on POSIX systems.  On Win32 it uses 'QueryPerformanceCounter()'
   *
   * On systems that do not natively support a 64-bit integer type, the return value will be WB_UINT32
-  * and may actually wrap around after about 1 hour.
+  * and may actually wrap around after about 1 hour.  Calling functions need to adjust for this.\n
+  * On 32-bit systems with 32-bit time_t, the number of seconds is limited to a 32-bit value.
   *
   * Header File:  platform_helper.h
 **/
@@ -2139,7 +2143,7 @@ WB_PROCESS_ID WBRunAsyncPipeV(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_
 //                                                                   //
 ///////////////////////////////////////////////////////////////////////
 
-/** \ingroup process
+/** \ingroup shared_lib
   * \brief Loads a shared library, DLL, module, or whatever you call it on your operating system
   *
   * \param szModuleName A const pointer to a character string containing the path for the library, module, DLL, or whatever
@@ -2162,13 +2166,17 @@ WB_PROCESS_ID WBRunAsyncPipeV(WB_FILE_HANDLE hStdIn, WB_FILE_HANDLE hStdOut, WB_
   * Certain library and API functions may not be available in '_init()' or 'DllMain()' - see appropriate documentation
   * for any restrictions that might apply to your shared libraries (DLLs).
   *
-  * See also: WBGetProcAddress(), WBFreeLibrary()
+  * NOTE:  some versions of libc under Linux may not be able to statically link when this function
+  *        is compiled into the library.  Using the correct 'ld' options can still allow for static
+  *        linking if the compiler supports options like '-ffunction-sections' and '-fdata-sections'.
+  *
+  * See also: WBGetProcAddress(), WBGetDataAddress(), WBFreeLibrary()
   *
   * Header File:  platform_helper.h
 **/
 WB_MODULE WBLoadLibrary(const char *szModuleName); // load a library module (shared lib, DLL, whatever)
 
-/** \ingroup process
+/** \ingroup shared_lib
   * \brief Frees a shared library, DLL, module, or whatever, that was loaded via 'WBLoadLibrary()'
   *
   * \param hModule A valid WB_MODULE module handle, as returned by WBLoadLibrary()
@@ -2185,11 +2193,17 @@ WB_MODULE WBLoadLibrary(const char *szModuleName); // load a library module (sha
   * Certain library and API functions may not be available in '_fini()' or 'DllMain()' - see appropriate documentation
   * for any restrictions that might apply to your shared libraries (DLLs).
   *
+  * NOTE:  some versions of libc under Linux may not be able to statically link when this function
+  *        is compiled into the library.  Using the correct 'ld' options can still allow for static
+  *        linking if the compiler supports options like '-ffunction-sections' and '-fdata-sections'.
+  *
+  * See also: WBLoadLibrary(), WBGetProcAddress(), WBGetDataAddress()
+  *
   * Header File:  platform_helper.h
 **/
 void WBFreeLibrary(WB_MODULE hModule);
 
-/** \ingroup process
+/** \ingroup shared_lib
   * \brief Obtains a function pointer for an exported function symbol in a shared library (or DLL)
   *
   * \param hModule A valid WB_MODULE module handle, as returned by WBLoadLibrary()
@@ -2198,11 +2212,17 @@ void WBFreeLibrary(WB_MODULE hModule);
   *
   * This function is identical to GetProcAddress() under Windows, and is a wrapper for 'dlfunc()' or 'dlsym()' on POSIX systems
   *
+  * NOTE:  some versions of libc under Linux may not be able to statically link when this function
+  *        is compiled into the library.  Using the correct 'ld' options can still allow for static
+  *        linking if the compiler supports options like '-ffunction-sections' and '-fdata-sections'.
+  *
+  * See also: WBLoadLibrary(), WBGetDataAddress(), WBFreeLibrary()
+  *
   * Header File:  platform_helper.h
 **/
 WB_PROCADDRESS WBGetProcAddress(WB_MODULE hModule, const char *szProcName);
 
-/** \ingroup process
+/** \ingroup shared_lib
   * \brief Obtains a data pointer for an exported data symbol in a shared library (or DLL)
   *
   * \param hModule A valid WB_MODULE module handle, as returned by WBLoadLibrary()
@@ -2211,6 +2231,12 @@ WB_PROCADDRESS WBGetProcAddress(WB_MODULE hModule, const char *szProcName);
   *
   * This function is identical to GetProcAddress() under Windows, with the return data type cast
   * to 'void *'. It is a wrapper for 'dlsym()' on POSIX systems.
+  *
+  * NOTE:  some versions of libc under Linux may not be able to statically link when this function
+  *        is compiled into the library.  Using the correct 'ld' options can still allow for static
+  *        linking if the compiler supports options like '-ffunction-sections' and '-fdata-sections'.
+  *
+  * See also: WBLoadLibrary(), WBGetProcAddress(), WBFreeLibrary()
   *
   * Header File:  platform_helper.h
 **/
