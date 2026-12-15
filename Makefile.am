@@ -2,16 +2,35 @@ bin_PROGRAMS = X11workbench
 
 BUILT_SOURCES = include/X11workbenchToolkit_install_config.h
 
-X11workbench_SOURCES = X11workbench.c X11workbench.h main_frame.c main_frame.h refactor.c refactor.h
-X11workbench_SOURCES += gizzard.c gizzard.h gdb_helper.c gdb_helper.h resource_edit.c resource_edit.h
-X11workbench_SOURCES += context_help.c context_help.h
-X11workbench_SOURCES += application_icon.xpm splash.xpm textfiledoc.xpm newdoc.xpm clangdoc.xpm makefiledoc.xpm
-X11workbench_SOURCES += doxy_comments.dox doxy.txt doxy_footer.html doxy_header.html doxy_stylesheet.css
+# C SOURCE FILES
+C_FILES =  X11workbench.c main_frame.c refactor.c
+C_FILES += gizzard.c gdb_helper.c resource_edit.c
+C_FILES += context_help.c
+
+# ICON RESOURCES
+XPM_FILES =  application_icon.xpm splash.xpm textfiledoc.xpm
+XPM_FILES += newdoc.xpm clangdoc.xpm makefiledoc.xpm
+
+# C HEADER FILES
+X11workbench_INC =  X11workbench.h main_frame.h refactor.h
+X11workbench_INC += gizzard.h gdb_helper.h resource_edit.h
+X11workbench_INC += context_help.h
+
+# DOXYGEN SOURCE NEEDED TO BUILD DOCS FROM HEADERS AND SOURCE
+DOXYGEN_SOURCES =  doxy_comments.dox doxy.txt doxy_footer.html
+DOXYGEN_SOURCES += doxy_header.html doxy_stylesheet.css
+
+ANALYSIS_FILES = $(C_FILES)
+
+X11workbench_SOURCES = $(C_FILES) $(XPM_FILES) $(X11workbench_INC)
+X11workbench_SOURCES += $(DOXYGEN_SOURCES)
 
 X11workbench_DEPENDENCIES = include/X11workbenchToolkit_install_config.h toolkit_lib
-TOOLKIT_DOCDEPENDS = doxy.txt doxy_comments.dox doxy_footer.html doxy_header.html doxy_stylesheet.css
+TOOLKIT_DOCDEPENDS = $(DOXYGEN_SOURCES)
+
 
 if HAVE_DOXYGEN
+  # build the doyxgen-generasted documentation target
   X11workbench_DEPENDENCIES += toolkit_doc
 endif
 
@@ -142,7 +161,7 @@ endif
 SUBDIRS = lib
 
 # make sure autoheader runs when it needs to
-include/X11workbenchToolkit_config.h:
+include/X11workbenchToolkit_config.h: Makefile
 	autoheader
 
 # pseudo target for building the library
@@ -153,11 +172,63 @@ lib/libX11workbenchToolkit.a: toolkit_lib
 
 include/X11workbenchToolkit_install_config.h: include/X11workbenchToolkit_config.h
 	@echo forcing build of include/X11workbenchToolkit_install_config.h
-	$(MAKE) -j 1 -C lib ../include/X11workbenchToolkit_config.h
+	$(MAKE) -j 1 -C lib ../include/X11workbenchToolkit_install_config.h
 
 toolkit_lib: include/X11workbenchToolkit_install_config.h
 	@echo Building X11workbench Toolkit Libraries
 	$(MAKE) -j $(NUM_CORES) -C lib libX11workbenchToolkit.a
+
+
+# CODE ANALYSIS TARGETS
+
+GCC_ANALYSIS_FLAGS = -Wmismatched-new-delete
+GCC_ANALYSIS_FLAGS += -Wfree-nonheap-object
+GCC_ANALYSIS_FLAGS += -Wanalyzer-use-after-free
+GCC_ANALYSIS_FLAGS += -Wanalyzer-double-free
+GCC_ANALYSIS_FLAGS += -Wanalyzer-malloc-leak
+GCC_ANALYSIS_FLAGS += -Wanalyzer-possible-null-dereference
+
+CLANG_ANALYSIS_FLAGS = -Xclang -analyzer-checker=unix.Malloc
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=unix.MallocSizeof
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=unix.MismatchedDeallocator
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDelete
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDeleteLeaks
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-output=text
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-config 
+CLANG_ANALYSIS_FLAGS += -Xclang unix.DynamicMemoryModeling:Optimistic=true
+
+if HAVE_ANALYZER
+analyze: $(ANALYSIS_FILES)
+	@$(MAKE) -C lib analyze
+if HAVE_GCC_ANALYZER
+	@echo "Running GCC analyzer..."
+	@for src in $(ANALYSIS_FILES); do \
+		echo "  $$src"; \
+		$(CC) -fanalyzer -Wall -Wextra $(GCC_ANALYSIS_FLAGS) \
+			$(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    -c $$src -o /dev/null || exit 1; \
+	done
+else  # HAVE_CLANG_ANALYZER
+	@echo "Running Clang Static Analyzer..."
+	@for src in $(ANALYSIS_FILES); do \
+		echo "Analyzing $$src"; \
+		echo clang --analyze $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    $(CLANG_ANALYSIS_FLAGS) -c $$src; \
+		clang --analyze $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    $(CLANG_ANALYSIS_FLAGS) -c $$src || exit 1; \
+	done
+endif
+else
+analyze:
+	@echo your compiler does not support code anakysis
+endif
+
+.PHONY: analyze
+
+
 
 
 # pseudo target for building documentation

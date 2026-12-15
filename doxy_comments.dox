@@ -949,6 +949,27 @@
   * \sa \ref process_control, \ref threads
 **/
 
+/** \page sub_alloc_tutorial Memory Sub-Allocation (Tutorial)
+  * \details
+  *
+  * \par \b TUTORIAL
+  *
+  * [reserved]
+  *
+  * \code
+
+
+
+  * \endcode
+  *
+  * For post-analysis using the llvm compiler, you can invoke memory allocation analysis via:
+  * \code
+    clang --analyze -Xclang -analyzer-checker=unix.Malloc ...
+  * \endcode
+  *
+  * \sa \ref sub_alloc
+**/
+
 //-------------------------------------------------------------------------------------------------
 // doxygen top-level group (module) definitions go here to preserve correct order.  no exceptions!
 //-------------------------------------------------------------------------------------------------
@@ -1058,12 +1079,22 @@
 /** \defgroup sub_alloc Memory sub-allocator for high performance dynamic memory management
   * \brief Generic utility functions for allocating and manipulated memory buffers.
   *
-  * \details The purpose of the high performance sub-allocator is to minimize memory fragmentation and related performance
-  * issues caused by 'malloc' and the related 'new' operator in C++.  In some implementations, they may simply be an alias
-  * for the 'malloc' functions.  In other implementations they can manage sub allocation via the OS.  In still others, they
-  * can implement a complex but efficient memory sub-allocation scheme using virtual memory.  Abstraction is the key, along
-  * with performance.  The 'edit text' utilities are designed for hyper-efficient editing of extremely large text files.\n
-  * Since I have seen 'malloc a boatload of tiny memory fragments' cause PERFORMANCE PROBLEMS in the past, I want to avoid that.
+  * \details The purpose of the high performance sub-allocator is to minimize memory fragmentation
+  * and related performance issues caused by 'malloc' (and the related 'new' operator in C++).
+  * In some implementations, they may simply be an alias for the 'malloc' functions.  In other
+  * implementations they can manage sub allocation via the OS.  In still others, they can
+  * implement a complex but efficient memory sub-allocation scheme using virtual memory.  Abstraction
+  * is the key, along with performance.  The 'edit text' utilities are designed for hyper-efficient
+  * editing of extremely large text files.\n
+  * Since 'malloc a boatload of tiny memory fragments' can cause PERFORMANCE PROBLEMS, sub-allocation
+  * utilities can help to avoid that.
+  *
+  * An additional benefit (especially when debugging) is the ability to analyze and prevent many
+  * memory-related bugs, especially when using llvm.  A set of macros that define allocator
+  * information for post analysis have been defined to assist with coding.  They require use of an
+  ( external tool to track pointer ownership.
+  *
+  * \sa \ref sub_alloc_tutorial
 **/
 
 /** \defgroup error X11 Error Handling API

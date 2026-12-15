@@ -1,5 +1,5 @@
 ## config file dependencjies
-BUILT_SOURCES = ../include/X11workbenchToolkit_install_config.h
+#BUILT_SOURCES = ../include/X11workbenchToolkit_install_config.h
 
 ## Make the entire library depend on the config header
 #libX11workbenchToolkit_a_DEPENDENCIES += ../include/X11workbenchToolkit_install_config.h
@@ -7,13 +7,13 @@ BUILT_SOURCES = ../include/X11workbenchToolkit_install_config.h
 noinst_LIBRARIES = libX11workbenchToolkit.a
 pkglib_LIBRARIES = libX11workbenchToolkit_debug.a libX11workbenchToolkit_release.a
 
-libX11workbenchToolkit_a_SOURCES = pixmap_helper.c window_helper.c font_helper.c font_legacy.c
-libX11workbenchToolkit_a_SOURCES += edit_window.c child_frame.c frame_window.c dialog_window.c
-libX11workbenchToolkit_a_SOURCES += dialog_impl.c dialog_controls.c dialog_support.c graphical_api.c
-libX11workbenchToolkit_a_SOURCES += menu.c menu_bar.c menu_popup.c conf_help.c file_help.c draw_text.c
-libX11workbenchToolkit_a_SOURCES += window_dressing.c platform_helper.c text_object.c clipboard_helper.c
+C_FILES =  pixmap_helper.c window_helper.c font_helper.c font_legacy.c
+C_FILES += edit_window.c child_frame.c frame_window.c dialog_window.c
+C_FILES += dialog_impl.c dialog_controls.c dialog_support.c graphical_api.c
+C_FILES += menu.c menu_bar.c menu_popup.c conf_help.c file_help.c draw_text.c
+C_FILES += window_dressing.c platform_helper.c text_object.c clipboard_helper.c
 
-pkginclude_HEADERS = ../include/pixmap_helper.h ../include/edit_window.h ../include/child_frame.h
+pkginclude_HEADERS =  ../include/pixmap_helper.h ../include/edit_window.h ../include/child_frame.h
 pkginclude_HEADERS += ../include/window_helper.h ../include/font_helper.h ../include/frame_window.h
 pkginclude_HEADERS += ../include/dialog_window.h ../include/dialog_controls.h ../include/dialog_support.h
 pkginclude_HEADERS += ../include/menu.h ../include/menu_bar.h ../include/menu_popup.h ../include/conf_help.h
@@ -24,15 +24,22 @@ pkginclude_HEADERS += ../include/platform_helper.h ../include/text_object.h ../i
 # is required by platform_helper.h - the '.c' files will include the generated
 # header file 'X11workbenchToolkit_config.h'
 
+# include the generated include file X11workbenchToolkit_install_config.h
 pkginclude_HEADERS += ../include/X11workbenchToolkit_install_config.h
 
+XPM_FILES =  ../xpm/icon_app.xpm ../xpm/icon_bang.xpm ../xpm/icon_barney.xpm ../xpm/icon_bear.xpm
+XPM_FILES += ../xpm/icon_death.xpm ../xpm/icon_finger.xpm ../xpm/icon_ok.xpm ../xpm/icon_skull.xpm ../xpm/icon_splat.xpm
+XPM_FILES += ../xpm/icon_stop.xpm ../xpm/icon_triangle.xpm ../xpm/icon_warn.xpm ../xpm/icon_what.xpm ../xpm/icon_what_bold.xpm
+XPM_FILES += ../xpm/icon_wtf.xpm ../xpm/icon_thumbup.xpm ../xpm/icon_thumbdown.xpm
 
-libX11workbenchToolkit_a_SOURCES += $(pkginclude_HEADERS)
+# only analyze these sources
+ANALYSIS_FILES = $(C_FILES)
 
-libX11workbenchToolkit_a_SOURCES += ../xpm/icon_app.xpm ../xpm/icon_bang.xpm ../xpm/icon_barney.xpm ../xpm/icon_bear.xpm
-libX11workbenchToolkit_a_SOURCES += ../xpm/icon_death.xpm ../xpm/icon_finger.xpm ../xpm/icon_ok.xpm ../xpm/icon_skull.xpm ../xpm/icon_splat.xpm
-libX11workbenchToolkit_a_SOURCES += ../xpm/icon_stop.xpm ../xpm/icon_triangle.xpm ../xpm/icon_warn.xpm ../xpm/icon_what.xpm ../xpm/icon_what_bold.xpm
-libX11workbenchToolkit_a_SOURCES += ../xpm/icon_wtf.xpm ../xpm/icon_thumbup.xpm ../xpm/icon_thumbdown.xpm
+# C files XPM files and headers go into source list for dependencies
+libX11workbenchToolkit_a_SOURCES = $(C_FILES) $(XPM_FILES) $(pkginclude_HEADERS)
+
+# include the autoconf include file X11workbenchToolkit_config.h in the dependent files list
+libX11workbenchToolkit_a_SOURCES += ../include/X11workbenchToolkit_config.h
 
 # NOTE:  GLOBAL_XPATH and GLOBAL_PATH need the embedded escaped quotes
 AM_CPPFLAGS = $(X_CFLAGS) -DGLOBAL_XPATH="\"$(GLOBAL_XPATH)/etc\"" -DGLOBAL_PATH="\"$(sysconfdir)\""
@@ -106,6 +113,60 @@ if FATAL_WARN
 libX11workbenchToolkit_release_a_CFLAGS += -Werror
 
 endif
+
+
+# CODE ANALYSIS TARGETS
+
+GCC_ANALYSIS_FLAGS = -Wmismatched-new-delete
+GCC_ANALYSIS_FLAGS += -Wfree-nonheap-object
+GCC_ANALYSIS_FLAGS += -Wanalyzer-use-after-free
+GCC_ANALYSIS_FLAGS += -Wanalyzer-double-free
+GCC_ANALYSIS_FLAGS += -Wanalyzer-malloc-leak
+GCC_ANALYSIS_FLAGS += -Wanalyzer-possible-null-dereference
+
+CLANG_ANALYSIS_FLAGS = -Xclang -analyzer-checker=unix.Malloc
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=unix.MallocSizeof
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=unix.MismatchedDeallocator
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDelete
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDeleteLeaks
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-output=text
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-config 
+CLANG_ANALYSIS_FLAGS += -Xclang unix.DynamicMemoryModeling:Optimistic=true
+
+if HAVE_ANALYZER
+analyze: $(ANALYSIS_FILES)
+if HAVE_GCC_ANALYZER
+	@echo "Running GCC analyzer..."
+	@for src in $(ANALYSIS_FILES); do \
+		echo "  $$src"; \
+		$(CC) -fanalyzer -Wall -Wextra $(GCC_ANALYSIS_FLAGS) \
+			$(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    -c $$src -o /dev/null || exit 1; \
+	done
+else  # HAVE_CLANG_ANALYZER
+	@echo "Running Clang Static Analyzer..."
+	@for src in $(ANALYSIS_FILES); do \
+		echo "Analyzing $$src"; \
+		echo clang --analyze $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    $(CLANG_ANALYSIS_FLAGS) -c $$src; \
+		clang --analyze $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) \
+		    $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) \
+		    $(CLANG_ANALYSIS_FLAGS) -c $$src || exit 1; \
+	done
+endif
+else
+analyze:
+	@echo your compiler does not support code anakysis
+endif
+
+.PHONY: analyze
+
+
+
+
+
 
 # special targets - 'release-lib' and 'debug-lib'
 

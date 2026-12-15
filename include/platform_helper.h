@@ -793,6 +793,103 @@ int WBCPUCount(void);
 
 // memory allocation (with debug support)
 
+// Portable ownership / deallocator annotations - thanks, grok!
+#if !defined(__DOXYGEN__) && defined(__clang__) && defined(__has_attribute)
+  #if __has_attribute(ownership_returns)
+    #define WB_ALLOC_RETURNS(kind)  __attribute__((ownership_returns(kind)))
+    #define WB_ALLOC_TAKES(kind, idx) __attribute__((ownership_takes(kind, idx)))
+    #define WB_ALLOC_HOLDS(kind, idx) __attribute__((ownership_holds(kind, idx)))
+  #endif
+#endif
+
+// GCC 11+ deallocator association (lives on the allocator function)
+#if !defined(__DOXYGEN__) && defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
+  #define WB_GCC_DEALLOC(dealloc_fn, idx) \
+      __attribute__((malloc(dealloc_fn, idx)))
+#else
+/** \ingroup sub_alloc
+  * \brief Code analyzer macro - generates no code, but analyzers can use it to track memory allocation
+  *
+  * \param dealloc_fn The deallocator function associated with the returned (allocated) pointer
+  * \param idx The 1-based parameter index in the function call
+  *
+  * This macro is designed particularly for WBAlloc(), for use with GCC
+  * it must follow the function prototype declaration, placed before the semicolon.
+  *
+  * Header file:  platform_helper.h
+  *
+  * \sa WBAlloc(), WBFree(), WBReAlloc()
+**/
+  #define WB_GCC_DEALLOC(dealloc_fn, idx)
+#endif
+
+// Fallbacks so the macros are always defined
+#if defined(__DOXYGEN__) || !defined(WB_ALLOC_RETURNS)
+/** \ingroup sub_alloc
+  * \brief Code analyzer macro - generates no code, but analyzers can use it to track memory allocation
+  *
+  * \param kind The allocator function associated with the returned (allocated) pointer
+  *
+  * This macro is designed particularly for WBAlloc().
+  * it must follow the function prototype declaration, placed before the semicolon.
+  *
+  * Header file:  platform_helper.h
+  *
+  * \sa WBAlloc(), WBFree(), WBReAlloc()
+**/
+  #define WB_ALLOC_RETURNS(kind)
+
+/** \ingroup sub_alloc
+  * \brief Code analyzer macro - generates no code, but analyzers can use it to track memory allocation
+  *
+  * \param kind The allocator function associated with the returned (allocated) pointer
+  * \param idx The 1-based parameter index for the allocated pointer in the function call
+  *
+  * This macro is designed particularly for WBFree().
+  * it must follow the function prototype declaration, placed before the semicolon.
+  *
+  * Header file:  platform_helper.h
+  *
+  * \sa WBAlloc(), WBFree(), WBReAlloc()
+**/
+  #define WB_ALLOC_TAKES(kind, idx)
+
+/** \ingroup sub_alloc
+  * \brief Code analyzer macro - generates no code, but analyzers can use it to track memory allocation
+  *
+  * \param kind The allocator function associated with the returned (allocated) pointer
+  * \param idx The 1-based parameter index for the allocated pointer in the function call
+  *
+  * This macro is designed to indicate passing pointer ownership to another function.
+  * it must follow the function prototype declaration, placed before the semicolon.
+  *
+  * Header file:  platform_helper.h
+  *
+  * \sa WBAlloc(), WBFree(), WBReAlloc()
+**/
+  #define WB_ALLOC_HOLDS(kind, idx)
+#endif
+
+/** \ingroup sub_alloc
+  * \brief Code analyzer macro - generates no code, but analyzers can use it to track memory allocation
+  *
+  * \param kind The allocator function associated with the returned (allocated) pointer
+  * \param idx The 1-based parameter index for the allocated pointer in the function call
+  *
+  * This macro is designed particularly for WBReAlloc().
+  * it must follow the function prototype declaration, placed before the semicolon.
+  *
+  * Header file:  platform_helper.h
+  *
+  * \sa WBAlloc(), WBFree(), WBReAlloc()
+**/
+#ifdef __DOXYGEN__
+#define WB_ALLOC_TAKES_RETURNS(kind,idx)
+#else  // __DOXYGEN__
+#define WB_ALLOC_TAKES_RETURNS(kind,idx) WB_ALLOC_TAKES(kind,idx) WB_ALLOC_RETURNS(kind)
+#endif // __DOXYGEN__
+
+
 /** \ingroup sub_alloc
   * \brief High performance memory sub-allocator 'allocate'
   *
@@ -801,7 +898,11 @@ int WBCPUCount(void);
   *
   * Header File:  platform_helper.h
 **/
+#ifdef __DOXYGEN__
 void *WBAlloc(int nSize);
+#else  // __DOXYGEN__
+void *WBAlloc(int nSize) WB_ALLOC_RETURNS(WBAlloc) WB_GCC_DEALLOC(WBFree, 1);
+#endif // __DOXYGEN__
 
 /** \ingroup sub_alloc
   * \brief High performance memory sub-allocator 'free'
@@ -811,7 +912,11 @@ void *WBAlloc(int nSize);
   *
   * Header File:  platform_helper.h
 **/
+#ifdef __DOXYGEN__
 void WBFree(void *pBuf);
+#else  // __DOXYGEN__
+void WBFree(void *pBuf) WB_ALLOC_TAKES(WBAlloc, 1); // must declare before WBReAlloc()
+#endif // __DOXYGEN__
 
 /** \ingroup sub_alloc
   * \brief High performance memory sub-allocator, similar to 'malloc_usable_size'
@@ -841,14 +946,19 @@ int WBAllocUsableSize(void *pBuf);
   *
   * Header File:  platform_helper.h
 **/
+#ifdef __DOXYGEN__
 void * WBReAlloc(void *pBuf, int nNewSize);
+#else  // __DOXYGEN__
+void * WBReAlloc(void *pBuf, int nNewSize) WB_ALLOC_TAKES_RETURNS(WBAlloc, 1) WB_GCC_DEALLOC(WBFree, 1);
+#endif // __DOXYGEN__
 
 /** \ingroup sub_alloc
   * \brief High performance memory sub-allocator 'trash masher' - call periodically to minimize wasted memory
   *
   * Sub-allocation sometimes leaves 'holes' in memory.  This function is intended to minimize that, by freeing
   * up blocks of allocated memory that are no longer in use.  It is not the same as 'garbage collection', but
-  * it may have the same basic effect.  Call this function within the main message loop in the main thread.
+  * it may have the same basic effect.  You can periodically call this function within the main message
+  * loop in the main thread.
   *
   * Header File:  platform_helper.h
 **/
