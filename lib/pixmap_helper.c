@@ -87,8 +87,10 @@
 #include "icon_bang.xpm"
 #include "icon_barney.xpm"
 #include "icon_bear.xpm"
+#include "icon_coffee.xpm"
 #include "icon_death.xpm"
 #include "icon_finger.xpm"
+#include "icon_gear.xpm"
 #include "icon_skull.xpm"
 #include "icon_triangle.xpm"
 #include "icon_what_bold.xpm"
@@ -909,6 +911,12 @@ char **pData = NULL;
       break;
     case ID_ICON_DOCUMENT:
       pData = icon_document_xpm;
+      break;
+    case ID_ICON_COFFEE:
+      pData = icon_coffee_xpm;
+      break;
+    case ID_ICON_GEAR:
+      pData = icon_gear_xpm;
   }
 
   return pData;

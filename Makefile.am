@@ -100,7 +100,7 @@ endif
 man1_MANS = @MAN_PAGES@
 
 # Extra distribution files
-EXTRA_DIST = README.md BUILD X11workbench.1 X11workbench.interix $(man1_MANS)
+EXTRA_DIST = README.md BUILD LICENSE X11workbench.1 X11workbench.interix $(man1_MANS)
 
 
 if NO_OPT
@@ -121,7 +121,7 @@ else
 
 endif
 
-AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILDv \
+AM_CFLAGS = $(NO_OPT_FLAGS) -DX11WORKBENCH_PROJECT_BUILD \
             -ffunction-sections -fdata-sections
 
 if NO_DEBUG
@@ -194,7 +194,7 @@ CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=unix.MismatchedDeallocator
 CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDelete
 CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-checker=cplusplus.NewDeleteLeaks
 CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-output=text
-CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-config 
+CLANG_ANALYSIS_FLAGS += -Xclang -analyzer-config
 CLANG_ANALYSIS_FLAGS += -Xclang unix.DynamicMemoryModeling:Optimistic=true
 
 if HAVE_ANALYZER

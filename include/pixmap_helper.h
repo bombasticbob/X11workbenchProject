@@ -79,7 +79,9 @@ extern "C" {
 #define ID_ICON_APP       118 /* 36x36 application icon */
 #define ID_ICON_FOLDER    119
 #define ID_ICON_DOCUMENT  120
-#define ID_ICON_LAST      120 /* must alter this if new items added */
+#define ID_ICON_COFFEE    121
+#define ID_ICON_GEAR      122
+#define ID_ICON_LAST      122 /* must alter this if new items added */
 
 
 /** \ingroup pixmap
